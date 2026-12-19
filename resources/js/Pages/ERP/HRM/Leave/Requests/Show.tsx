@@ -16,7 +16,9 @@ import {
 import { useState } from "react";
 
 import ERPLayout from "@/Layouts/erp-layout";
-import { useAuthorization } from "@/hooks/useAuthorization";
+import SharedApproval from "./SharedApproval";
+import type { LeaveIntegration } from "./SharedApproval";
+
 
 type User = {
     id: number;
@@ -25,6 +27,8 @@ type User = {
 
 type LeaveRequest = {
     id: number;
+    state_revision: number;
+    content_revision: number;
 
     start_date: string;
     end_date: string;
@@ -90,6 +94,11 @@ type LeaveRequest = {
 
 type Props = {
     leaveRequest: LeaveRequest;
+    canApprove: boolean;
+    canReject: boolean;
+    canCancel: boolean;
+    legacyMakerUnknown: boolean;
+    integration: LeaveIntegration;
 };
 
 function dateOnly(value: string): string {
@@ -131,9 +140,9 @@ function employeeName(
 }
 
 export default function Show({
-    leaveRequest,
+    leaveRequest, canApprove, canReject, canCancel, legacyMakerUnknown, integration,
 }: Props) {
-    const { can } = useAuthorization();
+
 
     const [rejecting, setRejecting] =
         useState(false);
@@ -161,7 +170,7 @@ export default function Show({
     const confirmApprove = () => {
         router.post(
             `/erp/leave/requests/${leaveRequest.id}/approve`,
-            {},
+            { state_revision: leaveRequest.state_revision },
             {
                 preserveScroll: true,
 
@@ -180,6 +189,7 @@ export default function Show({
         router.post(
             `/erp/leave/requests/${leaveRequest.id}/reject`,
             {
+                state_revision: leaveRequest.state_revision,
                 rejection_reason:
                     rejectionReason.trim(),
             },
@@ -204,6 +214,7 @@ export default function Show({
         router.post(
             `/erp/leave/requests/${leaveRequest.id}/cancel`,
             {
+                state_revision: leaveRequest.state_revision,
                 cancellation_reason:
                     cancellationReason.trim(),
             },
@@ -222,8 +233,10 @@ export default function Show({
     return (
         <ERPLayout>
             <Head title="Leave Request" />
+            {legacyMakerUnknown && <p role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">Historical maker evidence is unknown. Reviewed adoption is required before approval.</p>}
 
             <div className="mx-auto max-w-5xl space-y-6">
+                <SharedApproval key={`${leaveRequest.id}:${leaveRequest.content_revision}`} leaveId={leaveRequest.id} contentRevision={leaveRequest.content_revision} integration={integration} />
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-4">
                         <Link
@@ -267,9 +280,7 @@ export default function Show({
                 {leaveRequest.status ===
                     "pending" && (
                     <div className="flex flex-wrap gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
-                        {can(
-                            "erp.leave-requests.approve"
-                        ) && (
+                        {canApprove && (
                             <button
                                 type="button"
                                 onClick={approve}
@@ -281,9 +292,7 @@ export default function Show({
                             </button>
                         )}
 
-                        {can(
-                            "erp.leave-requests.reject"
-                        ) && (
+                        {canReject && (
                             <button
                                 type="button"
                                 onClick={() =>
@@ -303,9 +312,7 @@ export default function Show({
                             leaveRequest.status === "pending" ||
                             leaveRequest.status === "approved"
                         ) &&
-                            can(
-                                "erp.leave-requests.cancel"
-                            ) && (
+                            canCancel && (
                                 <button
                                     type="button"
                                     onClick={() =>
@@ -398,7 +405,7 @@ export default function Show({
                             {leaveRequest.attachment && (
                                 <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
                                     <a
-                                        href={`/storage/${leaveRequest.attachment}`}
+                                        href={`/erp/leave/requests/${leaveRequest.id}/attachment`}
                                         target="_blank"
                                         rel="noreferrer"
                                         className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900"

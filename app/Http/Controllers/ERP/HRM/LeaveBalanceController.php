@@ -8,7 +8,9 @@ use App\Models\Employee;
 use App\Models\EmployeeLeaveBalance;
 use App\Models\EmployeeLeaveBalanceAdjustment;
 use App\Models\LeaveType;
+use App\Models\User;
 use App\Services\Leave\LeaveBalanceService;
+use App\Services\Leave\LeaveCompanyAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -24,13 +26,17 @@ class LeaveBalanceController extends Controller
         Request $request,
         LeaveBalanceService $balanceService
     ): Response {
-        $companies = $this->getActiveCompanies();
+        $request->validate(['company_id' => ['nullable', 'integer', 'min:1'], 'year' => ['nullable', 'integer', 'min:2000', 'max:2100'], 'search' => ['nullable', 'string', 'max:100'], 'leave_type_id' => ['nullable', 'integer', 'min:1']]);
+        $companies = $this->getActiveCompanies($this->actor($request));
 
         $companyId = $this->resolveCompanyId(
             $request,
             $companies
         );
 
+        if ($companyId !== null) {
+            app(LeaveCompanyAccess::class)->authorize($this->actor($request), $companyId, 'erp.leave-balances.view');
+        }
         $year = $this->resolveYear($request);
 
         $this->ensureBalanceRowsExist(
@@ -109,6 +115,7 @@ class LeaveBalanceController extends Controller
                 'numeric',
                 'not_in:0',
                 'between:-365,365',
+                'decimal:0,2',
             ],
 
             'reason' => [
@@ -123,6 +130,8 @@ class LeaveBalanceController extends Controller
                 $data['employee_id']
             );
 
+        $actor = $this->actor($request);
+        app(LeaveCompanyAccess::class)->authorize($actor, (int) $employee->company_id, 'erp.leave-balances.adjust', true);
         $leaveType = LeaveType::query()
             ->where(
                 'id',
@@ -145,8 +154,14 @@ class LeaveBalanceController extends Controller
                 $data,
                 $employee,
                 $leaveType,
-                $balanceService
+                $balanceService,
+                $actor
             ): void {
+                $companyId = (int) $employee->company_id;
+                Company::query()->whereKey($companyId)->lockForUpdate()->firstOrFail();
+                app(LeaveCompanyAccess::class)->authorize($actor, $companyId, 'erp.leave-balances.adjust', true);
+                $employee = Employee::query()->where('company_id', $companyId)->lockForUpdate()->findOrFail($employee->id);
+                $leaveType = LeaveType::query()->where('company_id', $companyId)->lockForUpdate()->findOrFail($leaveType->id);
                 EmployeeLeaveBalanceAdjustment::create([
                     'employee_id' => $employee->id,
 
@@ -160,7 +175,7 @@ class LeaveBalanceController extends Controller
 
                     'reason' => $data['reason'],
 
-                    'adjusted_by' => auth()->id(),
+                    'adjusted_by' => $actor->getKey(),
                 ]);
 
                 $balanceService->recalculate(
@@ -177,9 +192,9 @@ class LeaveBalanceController extends Controller
         );
     }
 
-    private function getActiveCompanies(): Collection
+    private function getActiveCompanies(User $actor): Collection
     {
-        return Company::query()
+        return app(LeaveCompanyAccess::class)->companies($actor, 'erp.leave-balances.view')
             ->where(
                 'status',
                 'active'
@@ -266,6 +281,8 @@ class LeaveBalanceController extends Controller
         int $year
     ): LengthAwarePaginator {
         $balances = EmployeeLeaveBalance::query()
+            ->whereHas('employee', fn ($q) => $q->where('company_id', $companyId ?? 0))
+            ->whereHas('leaveType', fn ($q) => $q->where('company_id', $companyId ?? 0))
             ->with([
                 'employee:id,employee_number,first_name,middle_name,last_name,company_id,branch_id,department_id',
                 'employee.company:id,name',
@@ -364,7 +381,7 @@ class LeaveBalanceController extends Controller
     private function getActiveLeaveTypes(
         ?int $companyId
     ): Collection {
-        return LeaveType::query()
+        return LeaveType::query()->where('company_id', $companyId ?? 0)
             ->when(
                 $companyId,
                 fn ($query, $companyId) => $query->where(
@@ -390,6 +407,8 @@ class LeaveBalanceController extends Controller
         int $year
     ): Collection {
         return EmployeeLeaveBalanceAdjustment::query()
+            ->whereHas('employee', fn ($q) => $q->where('company_id', $companyId ?? 0))
+            ->whereHas('leaveType', fn ($q) => $q->where('company_id', $companyId ?? 0))
             ->with([
                 'employee:id,employee_number,first_name,middle_name,last_name',
                 'leaveType:id,name,code',
@@ -414,5 +433,13 @@ class LeaveBalanceController extends Controller
             ->latest()
             ->limit(20)
             ->get();
+    }
+
+    private function actor(Request $request): User
+    {
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        return $actor;
     }
 }

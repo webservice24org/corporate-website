@@ -51,6 +51,7 @@ class DatabaseSeeder extends Seeder
             AccountingPeriodClosePermissionSeeder::class,
             AccountingYearEndPermissionSeeder::class,
             BusinessNotificationDefaultsSeeder::class,
+            ApprovalWorkflowPermissionSeeder::class,
         ]);
     }
 }

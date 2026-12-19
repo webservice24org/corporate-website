@@ -124,8 +124,10 @@ class AttendanceDayFinalizer
 
             DB::transaction(
                 function () use ($employee, $attendanceDate, $timezone, &$summary): void {
+                    Company::query()->whereKey($employee->company_id)->lockForUpdate()->firstOrFail();
+                    $lockedEmployee = Employee::query()->where('company_id', $employee->company_id)->lockForUpdate()->findOrFail($employee->id);
                     $this->finalizeEmployeeDay(
-                        $employee,
+                        $lockedEmployee,
                         $attendanceDate,
                         $timezone,
                         $summary
@@ -173,6 +175,29 @@ class AttendanceDayFinalizer
 
             'result_summary' => $summary,
         ]);
+    }
+
+    /** Targeted internal entry point; never re-finalizes other employees during leave cancellation. */
+    public function finalizeEmployee(int $companyId, int $employeeId, string $attendanceDate, ?int $runBy = null): AttendanceFinalizationRun
+    {
+        return DB::transaction(function () use ($companyId, $employeeId, $attendanceDate, $runBy): AttendanceFinalizationRun {
+            $company = Company::query()->whereKey($companyId)->lockForUpdate()->firstOrFail();
+            $employee = Employee::query()->where('company_id', $companyId)->lockForUpdate()->findOrFail($employeeId);
+            $setting = AttendanceSetting::query()->where('company_id', $companyId)->where('is_active', true)->first();
+            $timezone = $setting?->getAttribute('timezone') ?: $company->getAttribute('timezone') ?: 'Asia/Dhaka';
+            $target = CarbonImmutable::parse($attendanceDate, $timezone)->startOfDay();
+            if ($target->greaterThanOrEqualTo(CarbonImmutable::now($timezone)->startOfDay())) {
+                throw new \RuntimeException('Only completed past attendance dates can be finalized.');
+            }
+            $summary = ['employees_checked' => 1, 'absent_created' => 0, 'off_day_created' => 0, 'leave_created' => 0, 'off_day_work_updated' => 0, 'existing_attendance_skipped' => 0, 'manual_records_skipped' => 0, 'no_shift_skipped' => 0];
+            $joining = $employee->getAttribute('joining_date');
+            $termination = $employee->getAttribute('termination_date');
+            if (($joining === null || $joining->format('Y-m-d') <= $attendanceDate) && ($termination === null || $termination->format('Y-m-d') >= $attendanceDate)) {
+                $this->finalizeEmployeeDay($employee, $attendanceDate, $timezone, $summary);
+            }
+
+            return AttendanceFinalizationRun::query()->create(['company_id' => $companyId, 'run_by' => $runBy, 'attendance_date' => $attendanceDate, 'status' => 'employee_completed', 'employees_checked' => 1, 'absent_created' => $summary['absent_created'], 'off_day_created' => $summary['off_day_created'], 'off_day_work_updated' => $summary['off_day_work_updated'], 'existing_attendance_skipped' => $summary['existing_attendance_skipped'], 'manual_records_skipped' => $summary['manual_records_skipped'], 'no_shift_skipped' => $summary['no_shift_skipped'], 'result_summary' => [...$summary, 'scope' => 'leave_reversal_employee', 'employee_id' => $employeeId], 'notes' => 'Targeted employee finalization after leave cancellation; not a company-wide run.']);
+        });
     }
 
     private function finalizeEmployeeDay(
@@ -233,6 +258,10 @@ class AttendanceDayFinalizer
             $summary['no_shift_skipped']++;
 
             return;
+        }
+
+        if ((int) $shift->getAttribute('company_id') !== (int) $employee->getAttribute('company_id')) {
+            throw new \LogicException('Attendance shift belongs to a different company.');
         }
 
         $record =
@@ -328,7 +357,8 @@ class AttendanceDayFinalizer
             (
                 $record->punch_count > 0 ||
                 $record->check_in_at !== null ||
-                $record->check_out_at !== null
+                $record->check_out_at !== null ||
+                $record->rawPunches()->exists()
             );
 
         /*

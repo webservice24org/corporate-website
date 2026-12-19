@@ -1,5 +1,6 @@
 import { accountingLinks } from "@/lib/accounting-navigation";
 import { Link, usePage, router } from "@inertiajs/react";
+import ApprovalNavigation from '@/Components/ERP/ApprovalNavigation';
 import { useState } from "react";
 import {
     BarChart3,
@@ -1268,7 +1269,7 @@ export default function ERPSidebar({
                             )}
                         </div>
                     )}
-                    <FutureSidebarItem label="Approvals" icon={ClipboardCheck} />
+                    <ApprovalNavigation />
 
                     {accountingEntry && (
                         <div>

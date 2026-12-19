@@ -40,6 +40,9 @@ type User = {
 
 type LeaveRequest = {
     id: number;
+    state_revision: number;
+    can_approve: boolean;
+    can_reject: boolean;
     employee_id: number;
     company_id: number;
     leave_type_id: number;
@@ -51,7 +54,6 @@ type LeaveRequest = {
     half_day_period: string | null;
 
     total_days: string | number;
-    reason: string | null;
 
     status: string;
 
@@ -216,7 +218,7 @@ export default function Index({
 
         router.post(
             `/erp/leave/requests/${approvingLeaveRequest.id}/approve`,
-            {},
+            { state_revision: approvingLeaveRequest.state_revision },
             {
                 preserveScroll: true,
 
@@ -244,6 +246,7 @@ export default function Index({
         router.post(
             `/erp/leave/requests/${leaveRequest.id}/reject`,
             {
+                state_revision: leaveRequest.state_revision,
                 rejection_reason:
                     reason.trim(),
             },
@@ -552,9 +555,7 @@ export default function Index({
 
                                                     {leaveRequest.status ===
                                                         "pending" &&
-                                                        can(
-                                                            "erp.leave-requests.approve"
-                                                        ) && (
+                                                        leaveRequest.can_approve && (
                                                             <button
                                                                 type="button"
                                                                 onClick={() =>
@@ -571,9 +572,7 @@ export default function Index({
 
                                                     {leaveRequest.status ===
                                                         "pending" &&
-                                                        can(
-                                                            "erp.leave-requests.reject"
-                                                        ) && (
+                                                        leaveRequest.can_reject && (
                                                             <button
                                                                 type="button"
                                                                 onClick={() =>

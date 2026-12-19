@@ -11,6 +11,13 @@ class EmployeeLeaveRequest extends Model
     use HasFactory;
 
     protected $fillable = [
+        'approval_activation_id',
+        'created_by',
+        'last_edited_by',
+        'content_revision',
+        'state_revision',
+        'attachment_disk',
+        'attachment_hash',
         'employee_id',
         'company_id',
         'leave_type_id',
@@ -33,6 +40,8 @@ class EmployeeLeaveRequest extends Model
     ];
 
     protected $casts = [
+        'content_revision' => 'integer',
+        'state_revision' => 'integer',
         'start_date' => 'date:Y-m-d',
         'end_date' => 'date:Y-m-d',
         'total_days' => 'decimal:2',

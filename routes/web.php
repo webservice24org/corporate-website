@@ -687,6 +687,10 @@ require __DIR__.'/custom-mail.php';
 require __DIR__.'/sms-bd-settings.php';
 
 require __DIR__.'/business-notification-history.php';
+require __DIR__.'/approval-workflows.php';
+require __DIR__.'/leave-attachments.php';
+require __DIR__.'/approval-leave-pilot.php';
+require __DIR__.'/leave-cancellations.php';
 /*
 |--------------------------------------------------------------------------
 | Dynamic Frontend Pages
