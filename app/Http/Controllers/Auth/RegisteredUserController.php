@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\Storefront\BuyerAccount;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,7 +32,10 @@ class RegisteredUserController extends Controller
     public function store(
         Request $request
     ): RedirectResponse {
-        $request->validate([
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => Str::lower(trim($request->input('email')))]);
+        }
+        $data = $request->validate([
             'name' => [
                 'required',
                 'string',
@@ -48,18 +54,21 @@ class RegisteredUserController extends Controller
             'password' => [
                 'required',
                 'confirmed',
-                Rules\Password::defaults(),
+                Rules\Password::min(8)->mixedCase()->numbers()->symbols(),
             ],
         ]);
 
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
+        $user = DB::transaction(function () use ($data): User {
+            $role = BuyerAccount::publicRole();
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => Hash::make($data['password']),
+            ]);
+            $user->assignRole($role);
 
-            'password' => Hash::make(
-                $request->password
-            ),
-        ]);
+            return $user;
+        });
 
         event(
             new Registered($user)
@@ -71,8 +80,6 @@ class RegisteredUserController extends Controller
             ->session()
             ->regenerate();
 
-        return redirect()->route(
-            'admin.dashboard'
-        );
+        return redirect()->intended(BuyerAccount::landing($user));
     }
 }

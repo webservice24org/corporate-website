@@ -1,3 +1,4 @@
+import TopbarProfile from "@/Components/Shared/TopbarProfile";
 import AccountingLayout from "@/Layouts/accounting-layout";
 import type {
     PropsWithChildren,
@@ -14,7 +15,6 @@ import {
 
 import {
     Menu,
-    User,
     PanelsTopLeft,
 } from "lucide-react";
 
@@ -94,6 +94,7 @@ export default function ERPLayout({
                         </div>
 
                         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                            {user?.has_employee_portal && <Link href="/employee/attendance" className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700 sm:text-sm">My attendance</Link>}
                             {/* CMS switcher */}
                             <Link
                                 href="/admin/dashboard"
@@ -113,24 +114,7 @@ export default function ERPLayout({
                             <NotificationBell />
 
                             {/* Logged-in user */}
-                            <div className="hidden text-right sm:block">
-                                <div className="text-sm font-semibold text-slate-800">
-                                    {user?.name ??
-                                        "Administrator"}
-                                </div>
-
-                                <div className="text-xs text-slate-500">
-                                    {user?.email ??
-                                        ""}
-                                </div>
-                            </div>
-
-                            <Link
-                                href="/profile"
-                                className="flex size-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200"
-                            >
-                                <User className="size-4" />
-                            </Link>
+                            <TopbarProfile user={user} panel="erp" />
                         </div>
                     </header>
 

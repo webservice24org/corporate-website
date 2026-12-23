@@ -4,6 +4,7 @@ import {
     useMemo,
     useState,
 } from "react";
+import { useEmployeeUserAutofill } from "./useEmployeeUserAutofill";
 
 type Company = {
     id: number;
@@ -51,6 +52,7 @@ type User = {
 
 export type EmployeeFormData = {
     user_id: string;
+    self_attendance_enabled: boolean;
 
     company_id: string;
     branch_id: string;
@@ -107,12 +109,13 @@ export type EmployeeFormData = {
 type Props = {
     data: EmployeeFormData;
 
-    setData: <
-        K extends keyof EmployeeFormData,
-    >(
-        key: K,
-        value: EmployeeFormData[K],
-    ) => void;
+    setData: {
+        <K extends keyof EmployeeFormData>(key: K, value: EmployeeFormData[K]): void;
+        (update: (current: EmployeeFormData) => EmployeeFormData): void;
+    };
+
+    // Only passed on the edit page. Create uses its own permission-scoped endpoint.
+    employeeId?: number;
 
     errors: Partial<
         Record<
@@ -132,6 +135,8 @@ type Props = {
     submitLabel: string;
 
     currentPhoto?: string | null;
+    currentLinkedPhoto?: string | null;
+    initialUserId?: string;
 
     onSubmit: (
         event: React.FormEvent<HTMLFormElement>,
@@ -143,6 +148,7 @@ type Props = {
 export default function EmployeeForm({
     data,
     setData,
+    employeeId,
     errors,
     companies,
     branches,
@@ -152,9 +158,13 @@ export default function EmployeeForm({
     processing,
     submitLabel,
     currentPhoto,
+    currentLinkedPhoto,
+    initialUserId,
     onSubmit,
     footer,
 }: Props) {
+    const userAutofill = useEmployeeUserAutofill(data, setData, employeeId);
+
     const availableBranches =
         useMemo(
             () =>
@@ -317,20 +327,23 @@ export default function EmployeeForm({
         );
     };
 
+    const effectivePhoto = data.user_id
+        ? (userAutofill.profileLoaded ? (userAutofill.profilePhoto ?? currentPhoto) : (data.user_id === initialUserId ? currentLinkedPhoto ?? currentPhoto : null))
+        : currentPhoto;
     const [
         photoPreview,
         setPhotoPreview,
     ] = useState<string | null>(
-        currentPhoto
-            ? `/storage/${currentPhoto}`
+        effectivePhoto
+            ? `/storage/${effectivePhoto}`
             : null,
     );
 
     useEffect(() => {
         if (!data.photo) {
             setPhotoPreview(
-                currentPhoto
-                    ? `/storage/${currentPhoto}`
+                effectivePhoto
+                    ? `/storage/${effectivePhoto}`
                     : null,
             );
 
@@ -353,12 +366,18 @@ export default function EmployeeForm({
         };
     }, [
         data.photo,
-        currentPhoto,
+        effectivePhoto,
     ]);
 
     return (
         <form
-            onSubmit={onSubmit}
+            onSubmit={(event) => {
+                if (userAutofill.loading || processing) {
+                    event.preventDefault();
+                    return;
+                }
+                onSubmit(event);
+            }}
             className="space-y-6"
         >
             <FormCard
@@ -599,20 +618,14 @@ export default function EmployeeForm({
                         error={
                             errors.user_id
                         }
-                        hint="Optional. Employee records do not require a login account."
+                        hint="Optional. Selecting a login user fills available profile fields without changing HR-controlled details."
                     >
                         <select
                             value={
                                 data.user_id
                             }
-                            onChange={(
-                                event,
-                            ) =>
-                                setData(
-                                    "user_id",
-                                    event.target.value,
-                                )
-                            }
+                            onChange={(event) => userAutofill.selectUser(event.target.value)}
+                            disabled={processing}
                             className={
                                 inputClass
                             }
@@ -643,6 +656,43 @@ export default function EmployeeForm({
                             )}
                         </select>
                     </Field>
+
+                    <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 md:col-span-2">
+                        <input type="checkbox" className="mt-1" checked={data.self_attendance_enabled} disabled={!data.user_id} onChange={e => setData("self_attendance_enabled", e.target.checked)} />
+                        <span><span className="font-medium">Enable employee self attendance (trial)</span><span className="block text-xs text-slate-500">Requires an active linked employee, assigned shift, selfie and location. Trial punches do not affect payroll.</span>{errors.self_attendance_enabled && <span className="block text-xs text-red-600">{errors.self_attendance_enabled}</span>}</span>
+                    </label>
+                    {(data.user_id || userAutofill.status.message) && (
+                        <div className={`rounded-lg border p-3 text-sm md:col-span-2 xl:col-span-3 ${
+                            userAutofill.status.kind === "error"
+                                ? "border-red-200 bg-red-50 text-red-800"
+                                : "border-indigo-100 bg-indigo-50/60 text-slate-700"
+                        }`}>
+                            <div role="status" aria-live="polite" className="font-medium">
+                                {userAutofill.status.message || "Use the linked user's profile to fill any missing personal information."}
+                            </div>
+                            {data.user_id && (
+                                <div className="mt-2 flex flex-wrap gap-2">
+                                    <button type="button"
+                                        onClick={userAutofill.refreshProfile}
+                                        disabled={processing || userAutofill.loading}
+                                        className="rounded-md border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50 disabled:opacity-50">
+                                        {userAutofill.loading ? "Loading profile…" : "Fill empty fields"}
+                                    </button>
+                                    {userAutofill.canReplace && (
+                                        <button type="button"
+                                            onClick={userAutofill.replaceWithProfile}
+                                            disabled={processing || userAutofill.loading}
+                                            className="rounded-md border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50 disabled:opacity-50">
+                                            Use selected user's profile
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                            <p className="mt-2 text-xs">
+                                Names, email and personal profile details are editable. Existing saved values are preserved unless you explicitly replace them.
+                            </p>
+                        </div>
+                    )}
                 </div>
             </FormCard>
 
@@ -901,7 +951,7 @@ export default function EmployeeForm({
                         error={
                             errors.photo
                         }
-                        hint="JPG, PNG, WEBP or another supported image. Maximum 5 MB."
+                        hint={data.user_id ? "Uses the existing login account photo; update it in Users. No duplicate upload is stored." : "JPG, PNG, WEBP or another supported image. Maximum 5 MB."}
                     >
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                             {photoPreview ? (
@@ -921,6 +971,7 @@ export default function EmployeeForm({
                             <div className="flex-1">
                                 <input
                                     type="file"
+                                    disabled={!!data.user_id}
                                     accept="image/*"
                                     onChange={(
                                         event,
@@ -1436,14 +1487,10 @@ export default function EmployeeForm({
 
                 <button
                     type="submit"
-                    disabled={
-                        processing
-                    }
+                    disabled={processing || userAutofill.loading}
                     className="inline-flex min-h-10 items-center justify-center rounded-lg bg-slate-900 px-5 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                    {processing
-                        ? "Saving..."
-                        : submitLabel}
+                    {processing ? "Saving..." : userAutofill.loading ? "Loading profile…" : submitLabel}
                 </button>
             </div>
         </form>

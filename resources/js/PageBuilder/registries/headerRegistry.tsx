@@ -124,6 +124,11 @@ const sharedDefaults = {
         },
     ],
 
+    show_basket: true,
+    show_login: true,
+    mobile_menu_enabled: true,
+    mobile_menu_background: "#ffffff",
+    mobile_menu_text: "#334155",
     show_cta: true,
 
     cta_text:
@@ -159,6 +164,11 @@ const sharedDefaults = {
 };
 
 const sharedFields: any[] = [
+    { key: "show_basket", label: "Show shopping basket", type: "checkbox" },
+    { key: "show_login", label: "Show login / account", type: "checkbox" },
+    { key: "mobile_menu_enabled", label: "Enable mobile menu", type: "checkbox" },
+    { key: "mobile_menu_background", label: "Mobile menu background", type: "color" },
+    { key: "mobile_menu_text", label: "Mobile menu text color", type: "color" },
     {
         key: "logo_type",
         label: "Logo Type",

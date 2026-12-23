@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
 use App\Models\Page;
+use App\Services\PageBuilder\ProductCatalog;
+use App\Services\PageBuilder\CmsContentLibrary;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class PageController extends Controller
 {
-    public function show(string $slug): Response
+    public function show(string $slug, ProductCatalog $catalog): Response
     {
         $page = Page::query()
             ->where('slug', $slug)
@@ -27,6 +29,7 @@ class PageController extends Controller
             ->firstOrFail();
 
         return Inertia::render('Frontend/Page', [
+            'cmsContentFeed' => fn () => $page->sections->contains(fn ($section) => in_array($section->type,['blogs','events'],true)) ? app(CmsContentLibrary::class)->feed() : null,
             'page' => [
                 'id' => $page->id,
 
@@ -63,8 +66,11 @@ class PageController extends Controller
                  * Standard pages can simply ignore these.
                  * Builder pages will render them through PageRenderer.
                  */
-                'sections' => $page->sections
-                    ->values(),
+                'sections' => $catalog->published(
+                    $page->template === 'builder'
+                        ? $page->sections
+                        : $page->sections->where('type', '!=', 'products')
+                ),
             ],
         ]);
     }

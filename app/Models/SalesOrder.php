@@ -38,6 +38,20 @@ final class SalesOrder extends Model
         ];
     }
 
+    /** Recorded at confirmation; older confirmed orders retain their legacy credit terms. */
+    public function paymentMode(): ?string
+    {
+        if ($this->getAttribute('confirmed_at') === null) {
+            return null;
+        }
+        $mode = ($this->getAttribute('credit_check_snapshot') ?? [])['payment_mode'] ?? null;
+        if (in_array($mode, ['cash_on_delivery', 'credit', 'authorized_credit'], true)) {
+            return $mode;
+        }
+
+        return $this->getAttribute('credit_override_by') !== null ? 'authorized_credit' : 'credit';
+    }
+
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class, 'company_id');

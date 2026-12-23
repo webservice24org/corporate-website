@@ -3,7 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\Storefront\BuyerAccount;
 use App\Models\User;
+use App\Models\Depot;
+use App\Models\Dealer;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -26,6 +30,7 @@ class UserController extends Controller
         $users = User::query()
             ->with([
                 'profile',
+                'employee:id,user_id,employee_number',
                 'roles:id,name',
             ])
             ->when(
@@ -44,6 +49,7 @@ class UserController extends Controller
                                     'like',
                                     "%{$search}%"
                                 )
+                                ->orWhereHas('employee', fn ($q) => $q->where('employee_number', 'like', "%{$search}%"))
                                 ->orWhereHas(
                                     'profile',
                                     function ($profileQuery) use ($search) {
@@ -85,12 +91,25 @@ class UserController extends Controller
         );
     }
 
+    private function eligiblePartners(string $type)
+    {
+        $approved = fn ($q) => $q->where('status', 'approved');
+        $query = $type === 'depot' ? Depot::query() : Dealer::query();
+        $query->where('is_active', true)->whereNull('manager_user_id')->whereHas('applications', fn ($q) => $approved($q)->whereColumn($q->getModel()->getTable().'.company_id', $type === 'depot' ? 'depots.company_id' : 'dealers.company_id'));
+        if ($type === 'dealer') {
+            $query->whereHas('depot', fn ($q) => $q->where('is_active', true)->whereColumn('depots.company_id', 'dealers.company_id')->whereHas('applications', fn ($a) => $approved($a)->whereColumn('depot_applications.company_id', 'depots.company_id')));
+        }
+        return $query;
+    }
+
     public function create()
     {
         return inertia(
             'Admin/Users/Create',
             [
-                'roles' => $this->roles(),
+                'roles' => $this->roles()->reject(fn ($role) => in_array(strtolower($role->name), BuyerAccount::PARTNERS, true))->values(),
+                'canCreatePartner' => request()->user()->hasRole('super-admin'),
+                'partners' => request()->user()->hasRole('super-admin') ? collect(BuyerAccount::PARTNERS)->flatMap(fn ($type) => $this->eligiblePartners($type)->get()->map(fn ($m) => ['id' => $m->id, 'type' => $type, 'name' => $m->name ?? $m->business_name, 'email' => $m->email, 'phone' => $m->phone, 'address' => $m->address, 'company_id' => $m->company_id]))->values() : [],
             ]
         );
     }
@@ -98,6 +117,8 @@ class UserController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
+            'account_type' => 'nullable|in:standard,depot,dealer',
+            'partner_id' => 'required_if:account_type,depot,dealer|nullable|integer|min:1',
             /*
              * Account
              */
@@ -153,6 +174,7 @@ class UserController extends Controller
                 'string',
                 'max:100',
                 'unique:user_profiles,employee_id',
+                Rule::unique('employees', 'employee_number'),
             ],
 
             'designation' => [
@@ -203,8 +225,28 @@ class UserController extends Controller
             ],
         ]);
 
+        $type = $validated['account_type'] ?? 'standard';
+        if ($type !== 'standard') {
+            abort_unless($request->user()->hasRole('super-admin'), 403);
+            $role = Role::where('guard_name', 'web')->where('name', $type)->first();
+            if (!$role || $role->permissions()->exists()) {
+                throw ValidationException::withMessages(['partner_id' => 'The buyer role must exist and have no staff permissions.']);
+            }
+            $validated['roles'] = [$type];
+        } elseif (array_intersect(BuyerAccount::PARTNERS, array_map('strtolower', $validated['roles'] ?? []))) {
+            throw ValidationException::withMessages(['roles' => 'Use the Depot or Dealer account type to create a linked buyer.']);
+        }
+        BuyerAccount::checkAssignment($request->user(), $validated['roles'] ?? []);
+
         DB::transaction(
-            function () use ($request, $validated) {
+            function () use ($request, $validated, $type) {
+                $partner = null;
+                if ($type !== 'standard') {
+                    $partner = $this->eligiblePartners($type)->lockForUpdate()->find($validated['partner_id']);
+                    if (!$partner) {
+                        throw ValidationException::withMessages(['partner_id' => 'This business is no longer eligible or already has an assigned user.']);
+                    }
+                }
                 $user = User::create([
                     'name' => $validated['name'],
 
@@ -271,6 +313,9 @@ class UserController extends Controller
                     $validated['roles'] ??
                     []
                 );
+                if ($partner) {
+                    $partner->update(['manager_user_id' => $user->id]);
+                }
             }
         );
 
@@ -309,6 +354,7 @@ class UserController extends Controller
                         ->values(),
 
                     'profile' => $user->profile,
+                    'linked_employee_number' => $user->employee?->employee_number,
                 ],
 
                 'roles' => $this->roles(),
@@ -372,10 +418,12 @@ class UserController extends Controller
             ],
 
             'employee_id' => [
+                Rule::excludeIf($user->employee()->exists()),
                 'nullable',
                 'string',
                 'max:100',
 
+                Rule::unique('employees', 'employee_number'),
                 Rule::unique(
                     'user_profiles',
                     'employee_id'
@@ -431,6 +479,8 @@ class UserController extends Controller
                 'max:2000',
             ],
         ]);
+
+        BuyerAccount::checkAssignment($request->user(), $validated['roles'] ?? [], $user);
 
         DB::transaction(
             function () use ($request, $validated, $user) {
@@ -509,8 +559,7 @@ class UserController extends Controller
                     'phone' => $validated['phone'] ??
                         null,
 
-                    'employee_id' => $validated['employee_id'] ??
-                        null,
+                    'employee_id' => $user->employee()->exists() ? $profile->employee_id : ($validated['employee_id'] ?? null),
 
                     'designation' => $validated['designation'] ??
                         null,

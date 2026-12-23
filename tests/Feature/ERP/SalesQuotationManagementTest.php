@@ -44,6 +44,7 @@ final class SalesQuotationManagementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['sales-approval.quotation_super_admin_self_approval' => false]);
         $this->seed(SalesPermissionSeeder::class);
         $this->company = Company::query()->create(['name' => 'Sales A', 'code' => 'SQ-A', 'currency_code' => 'BDT', 'status' => 'active']);
         $this->customer = Customer::query()->create(['company_id' => $this->company->getKey(), 'name' => 'Customer A', 'phone' => '01700000000', 'is_active' => true]);
@@ -161,6 +162,72 @@ final class SalesQuotationManagementTest extends TestCase
         $document = $service->transition($this->creator, (int) $document->getKey(), 'submit', 1);
         $this->expectException(AuthorizationException::class);
         $service->transition($this->creator, (int) $document->getKey(), 'approve', (int) $document->getAttribute('revision'));
+    }
+
+    public function test_super_admin_self_approval_requires_opt_in_and_reason_and_records_exception(): void
+    {
+        $service = app(SalesQuotationService::class);
+        $document = $service->transition($this->creator, (int) $this->draft()->getKey(), 'submit', 1);
+        $url = '/erp/sales/quotations/'.$document->id;
+        $payload = ['revision' => $document->revision, 'reason' => 'Owner reviewed this quotation'];
+        $this->actingAs($this->creator)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->where('approval.mode', null));
+        $this->post($url.'/approve', $payload)->assertForbidden();
+        $this->assertSame('submitted', $document->fresh()->status);
+
+        config(['sales-approval.quotation_super_admin_self_approval' => true]);
+        $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->where('approval.mode', 'super_admin_self'));
+        $this->from($url)->post($url.'/approve', [...$payload, 'reason' => ''])->assertSessionHasErrors('reason');
+        $this->assertSame('submitted', $document->fresh()->status);
+        $this->assertDatabaseMissing('sales_document_events', ['document_type' => 'quotation', 'document_id' => $document->id, 'action' => 'approve']);
+        $this->post($url.'/approve', $payload)->assertSessionHasNoErrors()->assertRedirect();
+        $approved = $document->fresh();
+        $this->assertSame('approved', $approved->status);
+        $this->assertSame($this->creator->id, $approved->approved_by);
+        $this->assertNotNull($approved->approved_at);
+        $this->assertSame($document->revision + 1, $approved->revision);
+        $event = SalesDocumentEvent::query()->where('document_type', 'quotation')->where('document_id', $document->id)->where('action', 'approve')->sole();
+        $this->assertSame($this->creator->id, $event->actor_id);
+        $this->assertSame($payload['reason'], $event->reason);
+        $this->assertSame('super_admin_self', $event->after_payload['changes']['approval_mode']);
+        $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->where('events.2.approval_mode', 'super_admin_self'));
+
+        $sent = $service->transition($this->creator, $approved->id, 'send', $approved->revision);
+        $accepted = $service->transition($this->creator, $sent->id, 'accept', $sent->revision);
+        $this->assertSame('accepted', $accepted->status);
+    }
+
+    public function test_approval_ui_explains_missing_permissions_and_independent_staff_can_approve(): void
+    {
+        $service = app(SalesQuotationService::class);
+        $document = $service->transition($this->creator, $this->draft()->id, 'submit', 1);
+        $url = '/erp/sales/quotations/'.$document->id;
+        $staff = User::factory()->create();
+        Employee::query()->create(['user_id' => $staff->id, 'company_id' => $this->company->id, 'employee_number' => 'SQ-APPROVER', 'first_name' => 'Sales', 'last_name' => 'Approver']);
+        $staff->givePermissionTo('erp.sales-quotations.view');
+        $this->actingAs($staff)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('approval.mode', null)->where('approval.blocked_reason', fn ($message) => str_contains($message, 'erp.sales-quotations.approve')));
+        $staff->givePermissionTo(['erp.sales-quotations.approve', 'erp.sales-customers.select']);
+        $this->actingAs($staff->fresh())->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->where('approval.mode', 'independent'));
+        $this->post($url.'/approve', ['revision' => $document->revision])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame($staff->id, $document->fresh()->approved_by);
+    }
+
+    public function test_self_approval_setting_does_not_allow_staff_or_other_document_self_approval(): void
+    {
+        config(['sales-approval.quotation_super_admin_self_approval' => true]);
+        $staff = User::factory()->create();
+        Employee::query()->create(['user_id' => $staff->id, 'company_id' => $this->company->id, 'employee_number' => 'SQ-STAFF', 'first_name' => 'Sales', 'last_name' => 'Staff']);
+        $staff->givePermissionTo(['erp.sales-quotations.view', 'erp.sales-quotations.create', 'erp.sales-quotations.submit', 'erp.sales-quotations.approve', 'erp.sales-customers.select']);
+        $service = app(SalesQuotationService::class);
+        $document = $service->save($staff, $this->payload());
+        $document = $service->transition($staff, $document->id, 'submit', $document->revision);
+        $this->actingAs($staff)->post('/erp/sales/quotations/'.$document->id.'/approve', ['revision' => $document->revision, 'reason' => 'Own quotation'])->assertForbidden();
+        $this->assertSame('submitted', $document->fresh()->status);
+
+        $this->expectException(AuthorizationException::class);
+        app(\App\Services\ERP\Sales\SalesDocumentGuard::class)->assertActionApprover(
+            $this->creator, new \App\Models\SalesOrder(['created_by' => $this->creator->id]), 'approve', 'Own order'
+        );
     }
 
     public function test_submitted_or_sent_quotation_cannot_be_edited(): void

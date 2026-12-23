@@ -1,3 +1,4 @@
+import { employeeCompanyLabel } from "./company-label";
 import DeleteConfirmDialog from "@/Components/Common/DeleteConfirmDialog";
 import ERPLayout from "@/Layouts/erp-layout";
 import {
@@ -61,6 +62,7 @@ type Employee = {
     id: number;
 
     employee_number: string;
+    display_photo?: string | null;
 
     first_name: string;
 
@@ -88,7 +90,8 @@ type Employee = {
     employment_status:
         string;
 
-    company: Company;
+    company_id: number | null;
+    company: Company | null;
 
     branch:
         | Branch
@@ -529,9 +532,9 @@ export default function Index({
                                                 >
                                                     <td className="px-5 py-4">
                                                         <div className="flex items-center gap-3">
-                                                            {employee.photo ? (
+                                                            {(employee.display_photo ?? employee.photo) ? (
                                                                 <img
-                                                                    src={`/storage/${employee.photo}`}
+                                                                    src={`/storage/${employee.display_photo ?? employee.photo}`}
                                                                     alt={
                                                                         fullName
                                                                     }
@@ -572,7 +575,7 @@ export default function Index({
 
                                                     <td className="px-5 py-4 text-sm text-slate-700">
                                                         {
-                                                            employee.company.name
+                                                            employeeCompanyLabel(employee)
                                                         }
 
                                                         {employee.branch && (

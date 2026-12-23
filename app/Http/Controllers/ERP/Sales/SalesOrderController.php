@@ -12,6 +12,7 @@ use App\Models\SalesOrderItem;
 use App\Models\SalesQuotation;
 use App\Models\User;
 use App\Services\ERP\Sales\SalesCompanyAccess;
+use App\Services\ERP\Sales\SalesDocumentGuard;
 use App\Services\ERP\Sales\SalesOrderService;
 use App\Services\ERP\Sales\SalesQuotationMath;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -114,8 +115,8 @@ final class SalesOrderController extends Controller
 
     public function action(Request $request, int $order, string $action): RedirectResponse
     {
-        $data = $request->validate(['revision' => ['required', 'integer', 'min:1'], 'reason' => ['nullable', 'string', 'max:2000']]);
-        $this->service->transition($this->actor($request), $order, $action, (int) $data['revision'], $data['reason'] ?? null);
+        $data = $request->validate(['revision' => ['required', 'integer', 'min:1'], 'reason' => ['nullable', 'string', 'max:2000'], 'payment_mode' => ['nullable', 'in:credit,cash_on_delivery']]);
+        $this->service->transition($this->actor($request), $order, $action, (int) $data['revision'], $data['reason'] ?? null, $data['payment_mode'] ?? 'credit');
 
         return redirect()->route('erp.sales.orders.show', $order)->with('success', 'Sales order updated.');
     }
@@ -129,6 +130,8 @@ final class SalesOrderController extends Controller
 
         return Inertia::render('ERP/Sales/Orders/Show', [
             'order' => $order, 'items' => $this->items($order), 'printMode' => $printing,
+            'paymentMode' => $order->paymentMode(),
+            'canAuthorizeOwnCredit' => app(SalesDocumentGuard::class)->canAuthorizeOwnOrderCredit($actor, $order),
             'quotationNumber' => $quote?->getAttribute('number'), 'quotationUrl' => $quote !== null && $actor->can('erp.sales-quotations.view') ? '/erp/sales/quotations/'.$quote->getKey() : null,
             'events' => SalesDocumentEvent::query()->where('company_id', $companyId)->where('document_type', 'order')->where('document_id', $id)->orderBy('id')->get(['id', 'action', 'actor_snapshot', 'reason', 'occurred_at']),
         ]);

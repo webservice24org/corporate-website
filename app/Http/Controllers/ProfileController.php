@@ -21,6 +21,7 @@ class ProfileController extends Controller
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => session('status'),
+            'panel' => $this->panel($request),
         ]);
     }
 
@@ -37,7 +38,21 @@ class ProfileController extends Controller
 
         $request->user()->save();
 
-        return Redirect::route('profile.edit');
+        return Redirect::route('profile.edit', $this->panel($request) ? ['panel'=>$this->panel($request)] : []);
+    }
+
+    /** Panel is a presentation preference only; it does not authorize admin actions. */
+    private function panel(Request $request): ?string
+    {
+        $user=$request->user();
+        $super=$user->hasRole('super-admin');
+        return match($request->query('panel')) {
+            'cms'=>($super || $user->can('dashboard.view'))?'cms':null,
+            'erp'=>($super || $user->can('erp.dashboard.view') || $user->can('erp.attendance-records.view'))?'erp':null,
+            'accounting'=>($super || $user->can('erp.finance-dashboard.view'))?'accounting':null,
+            'employee'=>\App\Services\Attendance\EmployeeSelfAttendance::eligible($user)?'employee':null,
+            default=>null,
+        };
     }
 
     /**

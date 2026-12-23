@@ -1,4 +1,5 @@
 import ERPLayout from "@/Layouts/erp-layout";
+import RichContent from "@/Components/Editor/RichContent";
 import { useAuthorization } from "@/hooks/useAuthorization";
 import type { Product } from "@/types/product";
 import { Head, Link } from "@inertiajs/react";
@@ -6,9 +7,11 @@ import { Package } from "lucide-react";
 
 interface Props {
     product: Product;
+    descriptionHtml?: string;
+    shortDescriptionHtml?: string;
 }
 
-export default function Show({ product }: Props) {
+export default function Show({ product, descriptionHtml, shortDescriptionHtml }: Props) {
     const { can } = useAuthorization();
 
     return (
@@ -100,18 +103,18 @@ export default function Show({ product }: Props) {
                         {product.short_description && (
                             <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-950">
                                 <h2 className="font-semibold">Short description</h2>
-                                <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-600 dark:text-slate-300">
-                                    {product.short_description}
-                                </p>
+                                {shortDescriptionHtml !== undefined
+                                    ? <RichContent html={shortDescriptionHtml} className="mt-4 text-sm text-slate-600 dark:text-slate-300" />
+                                    : <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-600 dark:text-slate-300">{product.short_description}</p>}
                             </section>
                         )}
 
                         {product.description && (
                             <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-950">
                                 <h2 className="font-semibold">Description</h2>
-                                <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-600 dark:text-slate-300">
-                                    {product.description}
-                                </p>
+                                {descriptionHtml !== undefined
+                                    ? <RichContent html={descriptionHtml} className="mt-4 text-sm text-slate-600 dark:text-slate-300" />
+                                    : <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-600 dark:text-slate-300">{product.description}</p>}
                             </section>
                         )}
 

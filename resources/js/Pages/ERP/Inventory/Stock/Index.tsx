@@ -1,3 +1,4 @@
+import { CleanupAction, CleanupHistoryLink } from '@/Components/ERP/Inventory/CleanupAction';
 import {
     Head,
     router,
@@ -279,6 +280,7 @@ export default function Index({
     return (
         <ERPLayout>
             <Head title="Warehouse Stock" />
+            <CleanupHistoryLink />
 
             <div className="space-y-6">
                 <div>
@@ -669,6 +671,7 @@ export default function Index({
                                         Last
                                         Movement
                                     </Th>
+                                    <Th>Cleanup</Th>
                                 </tr>
                             </thead>
 
@@ -694,7 +697,7 @@ export default function Index({
                                     <tr>
                                         <td
                                             colSpan={
-                                                10
+                                                11
                                             }
                                             className="px-6 py-16 text-center"
                                         >
@@ -877,6 +880,7 @@ function StockRow({
                     balance.last_movement_at
                 )}
             </Td>
+            <Td><CleanupAction type="balance" id={balance.id} operation="delete" locked={onHand !== 0 || reserved !== 0 || averageCost !== 0 || !!balance.last_movement_at ? 'Stock, cost or movement history exists.' : undefined} /></Td>
         </tr>
     );
 }

@@ -52,6 +52,7 @@ class EmployeeController extends Controller
             Employee::query()
                 ->with([
                     'user:id,name,email',
+                    'user.profile:user_id,profile_photo',
 
                     'company:id,name,code',
 
@@ -166,6 +167,7 @@ class EmployeeController extends Controller
                 ->latest('id')
                 ->paginate(15)
                 ->withQueryString();
+        $employees->getCollection()->each(fn (Employee $employee) => $employee->append('display_photo'));
 
         return Inertia::render(
             'ERP/HRM/Employees/Index',
@@ -240,7 +242,7 @@ class EmployeeController extends Controller
                             );
                 }
 
-                Employee::create([
+                $employee = Employee::create([
                     ...$validated,
 
                     'user_id' => $validated['user_id']
@@ -262,7 +264,9 @@ class EmployeeController extends Controller
                     ),
 
                     'photo' => $photoPath,
+                    'self_attendance_enabled' => !empty($validated['user_id']) && ($validated['self_attendance_enabled'] ?? false),
                 ]);
+                \App\Services\HRM\EmployeeIdentity::clearMatchingLegacyNumber($employee);
             }
         );
 
@@ -279,12 +283,14 @@ class EmployeeController extends Controller
     ): Response {
         $employee->load([
             'user:id,name,email',
+            'user.profile:user_id,profile_photo',
             'company:id,name,code',
             'branch:id,company_id,name,code',
             'department:id,company_id,branch_id,name,code',
             'designation:id,company_id,department_id,name,code',
         ]);
 
+        $employee->append('display_photo');
         return Inertia::render(
             'ERP/HRM/Employees/Edit',
             [
@@ -391,7 +397,9 @@ class EmployeeController extends Controller
                     ),
 
                     'photo' => $photoPath,
+                    'self_attendance_enabled' => !empty($validated['user_id']) && ($validated['self_attendance_enabled'] ?? $employee->self_attendance_enabled ?? false),
                 ]);
+                \App\Services\HRM\EmployeeIdentity::clearMatchingLegacyNumber($employee);
             }
         );
 
@@ -408,6 +416,7 @@ class EmployeeController extends Controller
     ): Response {
         $employee->load([
             'user:id,name,email',
+            'user.profile:user_id,profile_photo',
 
             'company:id,name,code',
 
@@ -431,6 +440,7 @@ class EmployeeController extends Controller
                 ->orderByDesc('id'),
         ]);
 
+        $employee->append('display_photo');
         return Inertia::render(
             'ERP/HRM/Employees/Show',
             [
@@ -494,8 +504,13 @@ class EmployeeController extends Controller
                 )
                 : null;
 
+        if (is_string($request->input('employee_number'))) {
+            $request->merge(['employee_number' => strtoupper(trim((string) $request->input('employee_number')))]);
+        }
         return $request->validate([
+            'self_attendance_enabled' => ['sometimes', 'boolean'],
             'user_id' => [
+                Rule::requiredIf($request->boolean('self_attendance_enabled')),
                 'nullable',
                 'integer',
 
@@ -602,6 +617,18 @@ class EmployeeController extends Controller
                 )->ignore(
                     $employee?->id
                 ),
+                function ($attribute, $value, $fail) use ($request, $employee) {
+                    if ($employee && strcasecmp($employee->employee_number, (string) $value) === 0) {
+                        return;
+                    }
+                    $owner = \App\Models\UserProfile::query()->where('employee_id', $value);
+                    if ($request->filled('user_id')) {
+                        $owner->where('user_id', '!=', $request->input('user_id'));
+                    }
+                    if ($owner->exists()) {
+                        $fail('This employee number belongs to another user profile.');
+                    }
+                },
             ],
 
             'first_name' => [
@@ -803,6 +830,7 @@ class EmployeeController extends Controller
             ],
 
             'photo' => [
+                Rule::prohibitedIf($request->filled('user_id')),
                 'nullable',
                 'image',
                 'max:5120',

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\Storefront\BuyerAccount;
+use App\Services\Inventory\InventoryCleanup;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Permission;
@@ -72,9 +74,7 @@ class RoleController extends Controller
         ]);
 
         $role->syncPermissions(
-            $validated[
-                'permissions'
-            ] ?? []
+            array_values(array_diff($validated['permissions'] ?? [], InventoryCleanup::PERMISSIONS))
         );
 
         app(
@@ -108,7 +108,7 @@ class RoleController extends Controller
                         ->values(),
                 ],
 
-                'permissionGroups' => $this->permissionGroups(),
+                'permissionGroups' => $this->permissionGroups($role->name === 'super-admin'),
 
                 'protectedRole' => $role->name ===
                     'super-admin',
@@ -158,14 +158,21 @@ class RoleController extends Controller
             ],
         ]);
 
+        $reserved = [...BuyerAccount::PARTNERS, BuyerAccount::CUSTOMER, 'super-admin'];
+        if ($role->name !== $validated['name'] && (in_array(strtolower($role->name), $reserved, true)
+            || in_array(strtolower($validated['name']), $reserved, true))) {
+            return back()->withErrors(['name' => 'System and buyer role names are reserved.']);
+        }
+        if (strtolower($role->name) === BuyerAccount::CUSTOMER && ! empty($validated['permissions'])) {
+            return back()->withErrors(['permissions' => 'Public customers cannot be given staff permissions.']);
+        }
+
         $role->update([
             'name' => $validated['name'],
         ]);
 
         $role->syncPermissions(
-            $validated[
-                'permissions'
-            ] ?? []
+            array_values(array_diff($validated['permissions'] ?? [], InventoryCleanup::PERMISSIONS))
         );
 
         app(
@@ -195,6 +202,10 @@ class RoleController extends Controller
             );
         }
 
+        if (in_array(strtolower($role->name), [...BuyerAccount::PARTNERS, BuyerAccount::CUSTOMER], true)) {
+            return back()->with('error', 'Buyer roles are required by website ordering.');
+        }
+
         if (
             $role->users()->exists()
         ) {
@@ -216,15 +227,17 @@ class RoleController extends Controller
         );
     }
 
-    private function permissionGroups(): array
+    private function permissionGroups(bool $superAdmin = false): array
     {
         return Permission::query()
             ->orderBy('name')
+            ->when(! $superAdmin, fn ($query) => $query->whereNotIn('name', array_values(InventoryCleanup::PERMISSIONS)))
             ->get()
             ->groupBy(
                 function (
                     Permission $permission
                 ) {
+                    if (in_array($permission->name, InventoryCleanup::PERMISSIONS, true)) return 'Inventory Cleanup (Super Admin only)';
                     return explode(
                         '.',
                         $permission->name

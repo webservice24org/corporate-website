@@ -425,7 +425,7 @@ export default function AttendanceShiftForm({
 
             <Card
                 title="Punch Windows"
-                description="Controls which biometric punches can belong to this shift."
+                description="Controls punch windows. Self check-in opens at the configured early-arrival time and stays open until the scheduled shift ends. The Check-in After field is retained for compatibility and does not limit self check-in. Checkout windows still apply."
             >
                 <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
                     <MinutesField
@@ -444,7 +444,7 @@ export default function AttendanceShiftForm({
                     />
 
                     <MinutesField
-                        label="Check-in After"
+                        label="Check-in After (legacy)"
                         value={
                             data.check_in_window_after_minutes
                         }

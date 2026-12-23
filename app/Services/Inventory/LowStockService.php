@@ -299,6 +299,8 @@ class LowStockService
 
                                     'status' => $stockStatus,
 
+                                    'reorder_setting_id' => $setting?->id,
+
                                     'threshold_source' => $setting !== null
                                         ? 'warehouse'
                                         : 'product',

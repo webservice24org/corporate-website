@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
 use App\Models\Page;
+use App\Services\PageBuilder\ProductCatalog;
+use App\Services\PageBuilder\CmsContentLibrary;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class HomeController extends Controller
 {
-    public function index(): Response
+    public function index(ProductCatalog $catalog): Response
     {
         $page = Page::query()
             ->where('is_home', true)
@@ -34,6 +36,7 @@ class HomeController extends Controller
         }
 
         return Inertia::render('Frontend/Home', [
+            'cmsContentFeed' => fn () => $page->sections->contains(fn ($section) => in_array($section->type,['blogs','events'],true)) ? app(CmsContentLibrary::class)->feed() : null,
             'page' => [
                 'id' => $page->id,
                 'title' => $page->title,
@@ -43,8 +46,7 @@ class HomeController extends Controller
                 'meta_description' => $page->meta_description,
             ],
 
-            'sections' => $page->sections
-                ->values(),
+            'sections' => $catalog->published($page->sections),
         ]);
     }
 }

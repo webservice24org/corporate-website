@@ -103,9 +103,13 @@ final class SalesOrderService
         }, 3);
     }
 
-    public function transition(User $actor, int $id, string $action, int $revision, ?string $reason = null): SalesOrder
+    public function transition(User $actor, int $id, string $action, int $revision, ?string $reason = null, string $paymentMode = 'credit'): SalesOrder
     {
-        return DB::transaction(function () use ($actor, $id, $action, $revision, $reason): SalesOrder {
+        if (! in_array($paymentMode, ['credit', 'cash_on_delivery'], true) || ($paymentMode !== 'credit' && $action !== 'confirm')) {
+            throw ValidationException::withMessages(['payment_mode' => 'Select a valid payment method for confirmation.']);
+        }
+
+        return DB::transaction(function () use ($actor, $id, $action, $revision, $reason, $paymentMode): SalesOrder {
             $permission = app(SalesDomainRegistry::class)->permission('order', $action);
             $found = $this->find($actor, $id, $permission);
             $companyId = (int) $found->getAttribute('company_id');
@@ -114,12 +118,17 @@ final class SalesOrderService
             $override = $action === 'credit-override';
             if ($override) {
                 $this->access->authorize($actor, $companyId, 'erp.sales-orders.confirm', true);
-                $this->guard->assertIndependentApprover($actor, $order);
+                $this->guard->assertActionApprover($actor, $order, $action, $reason);
             }
             if (in_array($action, ['confirm', 'credit-override'], true) && $order->getAttribute('status') === 'confirmed') {
+                $requestedMode = $override ? 'authorized_credit' : $paymentMode;
+                if ($order->paymentMode() !== $requestedMode) {
+                    throw ValidationException::withMessages(['payment_mode' => 'This order is already confirmed using another payment method.']);
+                }
+
                 return $order;
             }
-            $order = $this->locked($actor, $id, $action, $revision);
+            $order = $this->locked($actor, $id, $action, $revision, $reason);
             $before = ['status' => $order->getAttribute('status'), 'revision' => $revision];
             if (in_array($action, ['submit', 'approve', 'confirm', 'credit-override'], true)) {
                 $quote = $this->source->quotation($actor, $company, (int) $order->getAttribute('sales_quotation_id'));
@@ -131,11 +140,18 @@ final class SalesOrderService
                 }
                 $customer = Customer::query()->where('company_id', $companyId)->where('is_active', true)->lockForUpdate()->findOrFail($order->getAttribute('customer_id'));
                 $assessment = $this->credit->assess($customer, $order);
-                if (! $assessment['within_limit'] && ! $override) {
+                if (! $assessment['within_limit'] && ! $override && $paymentMode !== 'cash_on_delivery') {
                     throw ValidationException::withMessages(['credit' => 'Projected exposure '.$assessment['projected_exposure'].' exceeds customer credit limit '.$assessment['credit_limit'].' '.$assessment['currency_code'].'.']);
                 }
                 if ($override && ($reason === null || trim($reason) === '')) {
                     throw ValidationException::withMessages(['reason' => 'Credit override requires a reason.']);
+                }
+                // Keep actual exposure intact, including subsequent COD receivables/commitments.
+                // COD is a collection term, not a claim that cash has already been received.
+                $assessment['payment_mode'] = $override ? 'authorized_credit' : $paymentMode;
+                if ($override) {
+                    $assessment['authorization_mode'] = $this->guard->canAuthorizeOwnOrderCredit($actor, $order)
+                        ? 'super_admin_credit_authorization' : 'independent_credit_override';
                 }
                 $order->setAttribute('credit_check_snapshot', $assessment);
                 $order->setAttribute('credit_override_by', $override ? $actor->getKey() : null);
@@ -191,10 +207,10 @@ final class SalesOrderService
         }, 3);
     }
 
-    private function locked(User $actor, int $id, string $action, int $revision): SalesOrder
+    private function locked(User $actor, int $id, string $action, int $revision, ?string $reason = null): SalesOrder
     {
         $found = $this->find($actor, $id, app(SalesDomainRegistry::class)->permission('order', $action));
-        $document = $this->guard->lockForAction($actor, (int) $found->getAttribute('company_id'), 'order', $id, $action);
+        $document = $this->guard->lockForAction($actor, (int) $found->getAttribute('company_id'), 'order', $id, $action, $reason);
         if (! $document instanceof SalesOrder) {
             throw new \LogicException('Unexpected Sales order model.');
         }

@@ -17,18 +17,18 @@ final class BusinessNotificationProcessor
 {
     public function __construct(private readonly BusinessMessageSender $sender, private readonly BusinessNotificationRecorder $recorder) {}
 
-    public function process(int $limit = 25): int
+    public function process(int $limit = 25, ?string $sourceType = null): int
     {
         // A terminated worker may have sent a request. Never silently resend it.
-        BusinessNotificationDelivery::query()->where('status', 'processing')->where('claimed_at', '<', now()->subMinutes(10))
+        BusinessNotificationDelivery::query()->where('status', 'processing')->when($sourceType,fn($q)=>$q->where('source_type',$sourceType))->where('claimed_at', '<', now()->subMinutes(10))
             ->update(['status' => 'uncertain', 'reason' => 'worker_interrupted', 'updated_at' => now()]);
         $count = 0;
         for ($i = 0; $i < max(1, min($limit, 200)); $i++) {
-            $delivery = DB::transaction(function (): ?BusinessNotificationDelivery {
+            $delivery = DB::transaction(function () use ($sourceType): ?BusinessNotificationDelivery {
                 if (! (bool) DB::table('business_notification_settings')->where('id', 1)->value('automation_enabled')) {
                     return null;
                 }
-                $row = BusinessNotificationDelivery::query()->where('status', 'pending')->orderBy('id')->lockForUpdate()->first();
+                $row = BusinessNotificationDelivery::query()->where('status', 'pending')->when($sourceType,fn($q)=>$q->where('source_type',$sourceType))->orderBy('id')->lockForUpdate()->first();
                 if ($row === null) {
                     return null;
                 }
@@ -66,6 +66,12 @@ final class BusinessNotificationProcessor
         $template = BusinessNotificationTemplate::query()->find($delivery->getAttribute('template_id'));
         if ($template === null || ! (bool) $template->getAttribute('enabled')) {
             return ['status' => 'blocked', 'reason' => 'template_now_disabled', 'provider_id' => null];
+        }
+        if ($delivery->getAttribute('source_type') === 'attendance_event') {
+            if ($template->event !== $delivery->event || $template->audience !== 'employee' || $template->channel !== $delivery->channel) {
+                return ['status'=>'blocked','reason'=>'template_identity_changed','provider_id'=>null];
+            }
+            return app(\App\Services\Attendance\AttendanceNotifications::class)->preflight($delivery);
         }
         $class = match ($delivery->getAttribute('source_type')) {
             'depot' => DepotApplication::class, 'dealer' => DealerApplication::class, 'employee' => Employee::class, default => null,

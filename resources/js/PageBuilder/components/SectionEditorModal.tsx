@@ -177,6 +177,18 @@ export default function SectionEditorModal({
         discardDialogOpen,
     ]);
 
+    if (section.type === "products" && section.settings.restricted === true) {
+        return (
+            <div role="dialog" aria-modal="true" className="fixed inset-0 z-[100] grid place-items-center bg-black/40 p-6">
+                <div className="max-w-sm rounded-xl bg-background p-6">
+                    <h2 className="font-semibold">Inventory access required</h2>
+                    <p className="my-4 text-sm">You need product access for this company to edit this section.</p>
+                    <Button onPress={onClose}>Back</Button>
+                </div>
+            </div>
+        );
+    }
+
     if (!design) {
         return (
             <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background p-6">

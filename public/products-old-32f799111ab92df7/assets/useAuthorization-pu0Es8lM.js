@@ -1,0 +1,1 @@
+import{b as u}from"./app-V9qqTllU.js";function c(){const e=u().props.auth?.user,r=n=>e?e.is_super_admin?!0:(e.permissions??[]).includes(n):!1;return{user:e,can:r,canAny:n=>n.some(s=>r(s)),canAll:n=>n.every(s=>r(s)),hasRole:n=>e?(e.roles??[]).includes(n):!1,isSuperAdmin:!!e?.is_super_admin}}export{c as u};

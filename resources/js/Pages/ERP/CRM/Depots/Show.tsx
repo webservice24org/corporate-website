@@ -36,7 +36,7 @@ type Props = {
 export default function Show({
     depot,
 }: Props) {
-    const { can } = useAuthorization();
+    const { can, isSuperAdmin } = useAuthorization();
 
     return (
         <ERPLayout>
@@ -91,6 +91,7 @@ export default function Show({
                         </div>
 
                         <div className="flex flex-wrap gap-2">
+                            {isSuperAdmin && <a href={`/erp/buyer-approvals?type=depot&target_id=${depot.id}`} className="inline-flex h-10 items-center rounded-md border border-indigo-200 bg-indigo-50 px-4 text-sm font-medium text-indigo-700">Change Requests</a>}
                             {can(
                                 "erp.depots.activity.view"
                             ) && (

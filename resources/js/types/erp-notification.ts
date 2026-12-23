@@ -1,4 +1,7 @@
 export type ErpNotification = {
+    attendance_source?: "self" | "device";
+    direction?: "check_in" | "check_out" | null;
+    punched_at?: string | null;
     id: string;
 
     type: string;

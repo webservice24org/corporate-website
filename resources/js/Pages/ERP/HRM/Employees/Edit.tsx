@@ -67,7 +67,7 @@ type Employee = {
         | number
         | null;
 
-    company_id: number;
+    company_id: number | null;
 
     branch_id:
         | number
@@ -82,6 +82,8 @@ type Employee = {
         | null;
 
     employee_number: string;
+    self_attendance_enabled?: boolean;
+    display_photo?: string | null;
 
     first_name: string;
 
@@ -238,6 +240,9 @@ export default function Edit({
     designations,
     users,
 }: Props) {
+    // A missing referenced company must be explicitly repaired, never auto-assigned.
+    const hasValidCompany = employee.company_id != null && companies.some((company) => String(company.id) === String(employee.company_id));
+
     const {
         data,
         setData,
@@ -252,27 +257,24 @@ export default function Edit({
                   )
                 : "",
 
-        company_id:
-            String(
-                employee.company_id,
-            ),
+        company_id: hasValidCompany ? String(employee.company_id) : "",
 
         branch_id:
-            employee.branch_id
+            hasValidCompany && employee.branch_id
                 ? String(
                       employee.branch_id,
                   )
                 : "",
 
         department_id:
-            employee.department_id
+            hasValidCompany && employee.department_id
                 ? String(
                       employee.department_id,
                   )
                 : "",
 
         designation_id:
-            employee.designation_id
+            hasValidCompany && employee.designation_id
                 ? String(
                       employee.designation_id,
                   )
@@ -280,6 +282,7 @@ export default function Edit({
 
         employee_number:
             employee.employee_number,
+        self_attendance_enabled: Boolean(employee.self_attendance_enabled),
 
         first_name:
             employee.first_name,
@@ -461,7 +464,15 @@ export default function Edit({
                     </Link>
                 </div>
 
+                {!hasValidCompany && (
+                    <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                        <p className="font-semibold">Employee's company is unavailable.</p>
+                        <p className="mt-1">The saved company ID is {employee.company_id ?? "not assigned"}. Select the correct existing company and verify the branch, department and designation before saving. No changes have been made yet.</p>
+                    </div>
+                )}
+
                 <EmployeeForm
+                    employeeId={employee.id}
                     data={data}
                     setData={setData}
                     errors={errors}
@@ -484,6 +495,8 @@ export default function Edit({
                         processing
                     }
                     submitLabel="Update Employee"
+                    initialUserId={employee.user_id ? String(employee.user_id) : ""}
+                    currentLinkedPhoto={employee.display_photo}
                     currentPhoto={
                         employee.photo
                     }

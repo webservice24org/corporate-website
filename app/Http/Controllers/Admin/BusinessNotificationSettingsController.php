@@ -17,7 +17,7 @@ use InvalidArgumentException;
 
 final class BusinessNotificationSettingsController extends Controller
 {
-    private const EVENTS = ['depot.submitted', 'depot.approved', 'dealer.submitted', 'dealer.approved', 'employee.created'];
+    private const EVENTS = BusinessMessageTemplates::EVENTS;
 
     public function edit(Request $request): Response
     {
@@ -42,8 +42,7 @@ final class BusinessNotificationSettingsController extends Controller
             'body' => ['required', 'string', 'max:'.($request->input('channel') === 'sms' ? '800' : '10000'), 'regex:/\S/u'],
             'enabled' => ['required', 'boolean'],
         ]);
-        if (($data['event'] === 'employee.created' && $data['audience'] !== 'employee')
-            || ($data['event'] !== 'employee.created' && $data['audience'] === 'employee')) {
+        if (!in_array($data['audience'],$registry->audiences($data['event']),true)) {
             return back()->withErrors(['audience' => 'This audience is not supported for the selected event.']);
         }
         if ($data['channel'] === 'email' && trim((string) ($data['subject'] ?? '')) === '') {

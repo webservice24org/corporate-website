@@ -5,7 +5,7 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { FormEventHandler } from 'react';
+import { FormEventHandler, useState } from 'react';
 
 export default function Login({
     status,
@@ -20,6 +20,7 @@ export default function Login({
         remember: false as boolean,
     });
 
+    const [showPassword, setShowPassword] = useState(false);
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
 
@@ -32,6 +33,10 @@ export default function Login({
         <GuestLayout>
             <Head title="Log in" />
 
+            <h1 className="mb-2 text-2xl font-semibold text-slate-900">Log in</h1>
+            <p className="mb-5 text-sm text-slate-600">
+                General customers, depots and dealers use the same login. Your email identifies your account.
+            </p>
             {status && (
                 <div className="mb-4 text-sm font-medium text-green-600">
                     {status}
@@ -46,6 +51,7 @@ export default function Login({
                         id="email"
                         type="email"
                         name="email"
+                        required
                         value={data.email}
                         className="mt-1 block w-full"
                         autoComplete="username"
@@ -61,14 +67,16 @@ export default function Login({
 
                     <TextInput
                         id="password"
-                        type="password"
+                        type={showPassword ? "text" : "password"}
                         name="password"
+                        required
                         value={data.password}
                         className="mt-1 block w-full"
                         autoComplete="current-password"
                         onChange={(e) => setData('password', e.target.value)}
                     />
 
+                    <button type="button" className="mt-2 text-sm font-semibold text-teal-700" onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Hide password" : "Show password"}</button>
                     <InputError message={errors.password} className="mt-2" />
                 </div>
 
@@ -105,6 +113,15 @@ export default function Login({
                     </PrimaryButton>
                 </div>
             </form>
+            <p className="mt-6 border-t pt-4 text-center text-sm text-slate-600">
+                New customer?{' '}
+                <Link href={route('register')} className="font-semibold text-emerald-800 underline">
+                    Create a customer account
+                </Link>
+            </p>
+            <p className="mt-3 text-center text-xs text-slate-500">
+                Approved depots and dealers should use the login issued by the company.
+            </p>
         </GuestLayout>
     );
 }

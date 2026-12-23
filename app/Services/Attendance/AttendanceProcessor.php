@@ -36,6 +36,8 @@ class AttendanceProcessor
                 ->whereNotNull(
                     'employee_id'
                 )
+                ->where('source', '!=', 'self_attendance')
+                ->where(fn ($q) => SelfAttendanceReview::excludeReservedWindows($q))
                 ->with([
                     'company',
                     'device',
@@ -52,6 +54,8 @@ class AttendanceProcessor
                 $this->resolveTimezone(
                     $punch
                 );
+
+            if (AttendanceProductionPolicy::holdDevice($punch,$timezone)) continue;
 
             $localPunch =
                 $this->rawUtcToLocal(
@@ -155,6 +159,28 @@ class AttendanceProcessor
         int $employeeId,
         string $attendanceDate
     ): ?AttendanceRecord {
+        $companyId = Employee::query()->findOrFail($employeeId)->company_id;
+        return DB::transaction(function () use ($employeeId, $attendanceDate, $companyId) {
+            Company::query()->whereKey($companyId)->lockForUpdate()->firstOrFail();
+            Employee::query()->where('company_id', $companyId)->lockForUpdate()->findOrFail($employeeId);
+            return $this->calculateEmployeeDay($employeeId, $attendanceDate, null);
+        });
+    }
+
+    /** Called solely by the Super Admin review transaction after conflict checks. */
+    public function processReviewedSelfDay(int $employeeId, string $attendanceDate, array $rawIds): ?AttendanceRecord
+    {
+        if (DB::transactionLevel() < 1 || count(array_unique($rawIds)) !== 2) {
+            throw new \LogicException('A reviewed checkout requires exactly two raw source links inside the review transaction.');
+        }
+        return $this->calculateEmployeeDay($employeeId, $attendanceDate, $rawIds);
+    }
+
+    private function calculateEmployeeDay(
+        int $employeeId,
+        string $attendanceDate,
+        ?array $reviewedRawIds
+    ): ?AttendanceRecord {
         $employee =
             Employee::query()
                 ->with([
@@ -166,6 +192,11 @@ class AttendanceProcessor
                 ->findOrFail(
                     $employeeId
                 );
+
+        if (($reviewedRawIds === null && !AttendanceProductionPolicy::deviceAllowed($employee,$attendanceDate))
+            || AttendanceProductionPolicy::payrollLocked((int)$employee->company_id,$attendanceDate,true)) {
+            return null;
+        }
 
         $assignment =
             EmployeeShiftAssignment::query()
@@ -366,7 +397,7 @@ class AttendanceProcessor
         */
 
         if (
-            $existingRecord?->is_manual
+            $existingRecord?->is_manual || $existingRecord?->source === 'self_attendance'
         ) {
             return null;
         }
@@ -440,40 +471,24 @@ class AttendanceProcessor
                             ),
                     ]
                 )
-                ->where(
-                    function ($query) use ($existingRawPunchIds) {
-                        $query->where(
-                            function ($pendingQuery) {
-                                $pendingQuery
-                                    ->where(
-                                        'processing_status',
-                                        'pending'
-                                    )
-                                    ->whereDoesntHave(
-                                        'attendanceRecords'
-                                    );
+                ->when($reviewedRawIds !== null, fn ($q) => $q
+                    ->where('source', 'self_attendance')->whereIn('id', $reviewedRawIds))
+                ->when($reviewedRawIds === null, function ($q) use ($existingRawPunchIds) {
+                    $q->where('source', '!=', 'self_attendance')
+                        ->where(function ($query) use ($existingRawPunchIds) {
+                            $query->where(fn ($pending) => $pending->where('processing_status', 'pending')->whereDoesntHave('attendanceRecords')->where(fn ($w) => SelfAttendanceReview::excludeReservedWindows($w)));
+                            if ($existingRawPunchIds) {
+                                $query->orWhereIn('id', $existingRawPunchIds);
                             }
-                        );
-
-                        if (
-                            count(
-                                $existingRawPunchIds
-                            ) > 0
-                        ) {
-                            $query->orWhereIn(
-                                'id',
-                                $existingRawPunchIds
-                            );
-                        }
-                    }
-                )
+                        });
+                })
                 ->orderBy(
                     'punched_at'
                 )
                 ->orderBy('id')
                 ->get();
 
-        if ($rawPunches->isEmpty()) {
+        if ($rawPunches->isEmpty() || ($reviewedRawIds !== null && $rawPunches->count() !== 2)) {
             return null;
         }
 
@@ -495,7 +510,7 @@ class AttendanceProcessor
                 $duplicateWindowSeconds
             );
 
-        if ($effectivePunches->isEmpty()) {
+        if ($effectivePunches->isEmpty() || ($reviewedRawIds !== null && $effectivePunches->count() !== 2)) {
             return null;
         }
 
@@ -848,7 +863,7 @@ class AttendanceProcessor
 
                 'reconciled_at' => now()->toIso8601String(),
 
-                'reason' => 'late_biometric_punch',
+                'reason' => $reviewedRawIds === null ? 'late_biometric_punch' : 'reviewed_self_attendance',
             ];
         }
 
@@ -870,7 +885,7 @@ class AttendanceProcessor
         */
 
         return DB::transaction(
-            function () use ($employee, $shift, $attendanceDate, $scheduledStartLocal, $scheduledEndLocal, $checkInLocal, $checkOutLocal, $workedMinutes, $breakMinutes, $lateMinutes, $earlyLeaveMinutes, $overtimeMinutes, $attendanceStatus, $rawPunches, $effectivePunches, $duplicateWindowSeconds, $timezone, $workingDay, $holiday, $existingRawPunchIds, $isFinalizedPlaceholder, $finalizationHistory): AttendanceRecord {
+            function () use ($employee, $shift, $attendanceDate, $scheduledStartLocal, $scheduledEndLocal, $checkInLocal, $checkOutLocal, $workedMinutes, $breakMinutes, $lateMinutes, $earlyLeaveMinutes, $overtimeMinutes, $attendanceStatus, $rawPunches, $effectivePunches, $duplicateWindowSeconds, $timezone, $workingDay, $holiday, $existingRawPunchIds, $isFinalizedPlaceholder, $finalizationHistory, $reviewedRawIds): AttendanceRecord {
                 $record =
                     AttendanceRecord::query()
                         ->updateOrCreate(
@@ -928,7 +943,7 @@ class AttendanceProcessor
 
                                 'attendance_status' => $attendanceStatus,
 
-                                'source' => 'automatic',
+                                'source' => $reviewedRawIds === null ? 'automatic' : 'self_attendance',
 
                                 'is_manual' => false,
 

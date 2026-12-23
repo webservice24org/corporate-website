@@ -17,8 +17,11 @@ use App\Models\SalesDocumentEvent;
 use App\Models\SalesOrder;
 use App\Models\SalesQuotation;
 use App\Models\User;
+use App\Models\WebsiteOrder;
 use App\Services\ERP\Sales\SalesCompanyAccess;
+use App\Services\ERP\Sales\SalesDocumentGuard;
 use App\Services\ERP\Sales\SalesQuotationService;
+use App\Services\ERP\Sales\WebsiteBuyerCustomer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,7 +30,7 @@ use Inertia\Response;
 
 final class SalesQuotationController extends Controller
 {
-    public function __construct(private readonly SalesQuotationService $service, private readonly SalesCompanyAccess $access) {}
+    public function __construct(private readonly SalesQuotationService $service, private readonly SalesCompanyAccess $access, private readonly WebsiteBuyerCustomer $websiteCustomers, private readonly SalesDocumentGuard $guard) {}
 
     public function index(Request $request): Response
     {
@@ -49,10 +52,29 @@ final class SalesQuotationController extends Controller
     {
         $actor = $this->actor($request);
         $companies = $this->service->companies($actor, 'erp.sales-quotations.create')->where('status', 'active')->orderBy('name')->get(['id', 'name', 'currency_code']);
-        $data = $request->validate(['company_id' => ['nullable', 'integer', 'min:1']]);
+        $data = $request->validate(['company_id' => ['nullable', 'integer', 'min:1'], 'website_order' => ['nullable', 'integer', 'min:1']]);
         $companyId = isset($data['company_id']) ? (int) $data['company_id'] : $companies->first()?->getKey();
 
-        return Inertia::render('ERP/Sales/Quotations/Form', ['quotation' => null, 'companies' => $companies, 'items' => [], 'defaultCompanyId' => $companyId, 'catalog' => $companyId === null ? $this->emptyCatalog() : $this->options($actor, (int) $companyId, '', null), 'today' => now()->toDateString()]);
+        $websiteOrder = null;
+        $items = [];
+        $source = null;
+        if (! empty($data['website_order'])) {
+            abort_unless($actor->can('erp.sales-quotations.view') && $actor->can('erp.sales-orders.view'), 403);
+            $source = WebsiteOrder::query()->whereIn('company_id', $companies->modelKeys())
+                ->whereIn('status', ['pending', 'reviewing'])->findOrFail($data['website_order']);
+            $companyId = (int) $source->company_id;
+            $websiteOrder = ['id' => $source->id, ...$source->receipt(), ...$this->websiteCustomers->preview($actor, $source)];
+            $items[] = ['product_id' => $source->product_id, 'product_variant_id' => $source->variant_id,
+                'quantity' => $source->quantity, 'unit_price' => $source->unit_price,
+                'discount_percent' => '0', 'tax_percent' => '0', 'description' => null];
+        }
+        $catalog = $companyId === null ? $this->emptyCatalog()
+            : $this->options($actor, (int) $companyId, '', null, $websiteOrder['customer_id'] ?? null, $source ? (int) $source->product_id : null);
+
+        return Inertia::render('ERP/Sales/Quotations/Form', [
+            'quotation' => null, 'companies' => $companies, 'items' => $items, 'defaultCompanyId' => $companyId,
+            'catalog' => $catalog, 'websiteOrder' => $websiteOrder, 'today' => now()->toDateString(),
+        ]);
     }
 
     public function edit(Request $request, int $quotation): Response
@@ -61,7 +83,7 @@ final class SalesQuotationController extends Controller
         $document = $this->service->find($actor, $quotation, 'erp.sales-quotations.edit');
         abort_unless($document->getAttribute('status') === 'draft', 422);
 
-        return Inertia::render('ERP/Sales/Quotations/Form', ['quotation' => $document, 'companies' => Company::query()->whereKey($document->getAttribute('company_id'))->get(['id', 'name', 'currency_code']), 'items' => $document->items()->orderBy('line_number')->get(), 'defaultCompanyId' => $document->getAttribute('company_id'), 'catalog' => $this->options($actor, (int) $document->getAttribute('company_id'), '', $document), 'today' => now()->toDateString()]);
+        return Inertia::render('ERP/Sales/Quotations/Form', ['quotation' => $document, 'websiteBuyerLocked' => WebsiteOrder::query()->where('company_id', $document->getAttribute('company_id'))->where('sales_quotation_id', $document->getKey())->exists(), 'companies' => Company::query()->whereKey($document->getAttribute('company_id'))->get(['id', 'name', 'currency_code']), 'items' => $document->items()->orderBy('line_number')->get(), 'defaultCompanyId' => $document->getAttribute('company_id'), 'catalog' => $this->options($actor, (int) $document->getAttribute('company_id'), '', $document), 'today' => now()->toDateString()]);
     }
 
     public function catalog(Request $request): JsonResponse
@@ -95,6 +117,19 @@ final class SalesQuotationController extends Controller
         return $this->display($request, $quotation, true);
     }
 
+    public function extendValidity(Request $request, int $quotation): RedirectResponse
+    {
+        abort_unless($this->actor($request)->hasRole('super-admin'), 403);
+        $data = $request->validate([
+            'revision' => ['required', 'integer', 'min:1'],
+            'valid_until' => ['required', 'date_format:Y-m-d'],
+            'reason' => ['required', 'string', 'max:1900'],
+        ]);
+        $this->service->extendValidity($this->actor($request), $quotation, (int) $data['revision'], $data['valid_until'], $data['reason']);
+
+        return redirect()->route('erp.sales.quotations.show', $quotation)->with('success', 'Validity extended. Submit the revised draft for approval.');
+    }
+
     public function action(Request $request, int $quotation, string $action): RedirectResponse
     {
         $data = $request->validate(['revision' => ['required', 'integer', 'min:1'], 'reason' => ['nullable', 'string', 'max:2000']]);
@@ -113,17 +148,47 @@ final class SalesQuotationController extends Controller
         $actor = $this->actor($request);
         $orderId = $actor->can('erp.sales-orders.view') ? SalesOrder::query()->where('company_id', $document->getAttribute('company_id'))->where('sales_quotation_id', $document->getKey())->value('id') : null;
 
-        return Inertia::render('ERP/Sales/Quotations/Show', ['quotation' => $document, 'salesOrderUrl' => $orderId === null ? null : '/erp/sales/orders/'.$orderId, 'items' => $document->items()->orderBy('line_number')->get(), 'events' => SalesDocumentEvent::query()->where('company_id', $document->getAttribute('company_id'))->where('document_type', 'quotation')->where('document_id', $id)->orderBy('id')->get(['id', 'action', 'actor_snapshot', 'reason', 'occurred_at']), 'printMode' => $printing]);
+        $approval = ['mode' => null, 'blocked_reason' => null];
+        if ($document->getAttribute('status') === 'submitted') {
+            $required = ['erp.sales-quotations.approve', 'erp.sales-customers.select'];
+            if ($document->getAttribute('lead_id') !== null) {
+                $required[] = 'erp.leads.view';
+            }
+            if ($document->getAttribute('opportunity_id') !== null) {
+                $required[] = 'erp.opportunities.view';
+            }
+            $missing = array_values(array_filter($required, fn (string $permission) => ! $actor->can($permission)));
+            if ($missing !== []) {
+                $approval['blocked_reason'] = 'Approval requires permissions: '.implode(', ', $missing).'. Ask your administrator.';
+            } elseif ($document->getAttribute('created_by') === null) {
+                $approval['blocked_reason'] = 'This quotation has no identifiable creator. Ask an administrator to review its provenance.';
+            } else {
+                $approval['mode'] = $this->guard->quotationApprovalMode($actor, $document);
+                if ($approval['mode'] === null) {
+                    $approval['blocked_reason'] = $actor->hasRole('super-admin')
+                        ? 'You created this quotation. Super Admin self-approval is disabled in ERP configuration.'
+                        : 'A different authorized user must approve your quotation.';
+                }
+            }
+        }
+
+        return Inertia::render('ERP/Sales/Quotations/Show', ['quotation' => $document, 'approval' => $approval, 'salesOrderUrl' => $orderId === null ? null : '/erp/sales/orders/'.$orderId, 'items' => $document->items()->orderBy('line_number')->get(), 'events' => SalesDocumentEvent::query()->where('company_id', $document->getAttribute('company_id'))->where('document_type', 'quotation')->where('document_id', $id)->orderBy('id')->get(['id', 'action', 'actor_snapshot', 'reason', 'occurred_at', 'after_payload'])->map(fn (SalesDocumentEvent $event) => [
+                ...$event->only(['id', 'action', 'actor_snapshot', 'reason', 'occurred_at']),
+                'approval_mode' => $event->getAttribute('after_payload')['changes']['approval_mode'] ?? null,
+            ]), 'printMode' => $printing]);
     }
 
     /** @return array<string, mixed> */
-    private function options(User $actor, int $companyId, string $search, ?SalesQuotation $document, ?int $customerId = null): array
+    private function options(User $actor, int $companyId, string $search, ?SalesQuotation $document, ?int $customerId = null, ?int $sourceProductId = null): array
     {
         $permission = $actor->can('erp.sales-quotations.create') ? 'erp.sales-quotations.create' : 'erp.sales-quotations.edit';
         $this->access->authorize($actor, $companyId, $permission);
         $this->access->authorize($actor, $companyId, 'erp.sales-customers.select');
         $customerId ??= $document?->getAttribute('customer_id') === null ? null : (int) $document->getAttribute('customer_id');
         $productIds = $document?->items()->pluck('product_id')->all() ?? [];
+        if ($sourceProductId !== null) {
+            $productIds[] = $sourceProductId;
+        }
         $productQuery = Product::query()->where('company_id', $companyId)->where('is_active', true);
         $products = (clone $productQuery)->when($search !== '', fn ($q) => $q->where('name', 'like', '%'.$search.'%'))->orderBy('name')->limit(100)->get();
         $products = $products->merge((clone $productQuery)->whereIn('id', $productIds)->get())->unique('id')->values();

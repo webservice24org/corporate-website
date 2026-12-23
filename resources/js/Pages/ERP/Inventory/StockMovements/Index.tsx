@@ -1,3 +1,4 @@
+import { CleanupAction, ArchiveFilter } from '@/Components/ERP/Inventory/CleanupAction';
 import {
     Head,
     router,
@@ -78,6 +79,7 @@ type User = {
 };
 
 type StockMovement = {
+    cleanup_archived?: number | null;
     id: number;
 
     company_id: number;
@@ -401,6 +403,7 @@ export default function Index({
     return (
         <ERPLayout>
             <Head title="Stock Movement Ledger" />
+            <ArchiveFilter />
 
             <div className="space-y-6">
                 <div>
@@ -883,6 +886,7 @@ export default function Index({
                                     <Th>
                                         Created By
                                     </Th>
+                                    <Th>Cleanup</Th>
                                 </tr>
                             </thead>
 
@@ -911,7 +915,7 @@ export default function Index({
                                     <tr>
                                         <td
                                             colSpan={
-                                                12
+                                                13
                                             }
                                             className="px-6 py-16 text-center"
                                         >
@@ -1117,6 +1121,14 @@ function MovementRow({
             <Td>
                 {movement.creator
                     ?.name ?? "System"}
+            </Td>
+            <Td>
+                <div className="flex flex-col items-start gap-2">
+                    <CleanupAction type="movement" id={movement.id} operation={movement.cleanup_archived ? 'restore' : 'archive'} archived={!!movement.cleanup_archived} />
+                    {(movement.reference_type === 'App\\Models\\OpeningStock' || movement.reference_type === 'App\\Models\\StockTransfer' ||
+                        (!movement.reference_type && !movement.reference_id && !movement.reference_number && ['adjustment_in', 'adjustment_out'].includes(movement.movement_type))) &&
+                        <CleanupAction type="movement" id={movement.id} operation="delete_test" testReference={movement.reference_number ?? (movement.reference_type ? `#${movement.reference_id}` : undefined)} />}
+                </div>
             </Td>
         </tr>
     );

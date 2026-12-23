@@ -1,3 +1,5 @@
+import { CleanupAction, CleanupHistoryLink } from '@/Components/ERP/Inventory/CleanupAction';
+import { useAuthorization } from '@/hooks/useAuthorization';
 import { Head, router } from '@inertiajs/react';
 import { AlertCircle, AlertTriangle, Boxes, CheckCircle2, RotateCcw, Search, SlidersHorizontal, XCircle, Pencil, LoaderCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -54,6 +56,8 @@ function StatusBadge({ status }: { status: LowStockStatus }) {
 }
 
 export default function Index({ rows, summary, filters, companies, warehouses, products, categories, statuses, canManageReorderSettings }: LowStockPageProps) {
+    const { isSuperAdmin } = useAuthorization();
+    const showActions = canManageReorderSettings || isSuperAdmin;
     const [draft, setDraft] = useState<LowStockFilters>({ ...filters });
     const [search, setSearch] = useState('');
     const [loading, setLoading] = useState(false);
@@ -230,6 +234,7 @@ export default function Index({ rows, summary, filters, companies, warehouses, p
     return (
         <ERPLayout>
             <Head title="Low-Stock Report" />
+            <CleanupHistoryLink />
             <div className="min-w-0 space-y-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -328,7 +333,7 @@ export default function Index({ rows, summary, filters, companies, warehouses, p
                                     <th className="px-4 py-3 text-right">Reorder Level</th>
                                     <th className="px-4 py-3 text-right">Suggested Order</th>
                                     <th className="px-4 py-3">Status</th>
-                                    {canManageReorderSettings && <th className="px-4 py-3 text-right">Actions</th>}
+                                    {showActions && <th className="px-4 py-3 text-right">Actions</th>}
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -343,10 +348,10 @@ export default function Index({ rows, summary, filters, companies, warehouses, p
                                         <td className="px-4 py-4 text-right"><p className="font-mono tabular-nums">{formatQuantity(row.reorder_level)}</p><p className="mt-1 text-xs text-slate-500">{row.threshold_source === 'warehouse' ? 'Warehouse override' : 'Product default'}</p></td>
                                         <td className="px-4 py-4 text-right font-mono font-semibold tabular-nums">{formatQuantity(row.suggested_reorder_quantity)}</td>
                                         <td className="px-4 py-4"><StatusBadge status={row.status} /></td>
-                                        {canManageReorderSettings && <td className="px-4 py-4 text-right"><button type="button" disabled={loading || saving} onClick={() => openEditor(row)} className={`${secondaryButton} h-9 px-3 disabled:opacity-50`} aria-label={`Edit reorder settings for ${row.product_name} in ${row.warehouse_name}`}><Pencil className="h-3.5 w-3.5" /> Edit</button></td>}
+                                        {showActions && <td className="px-4 py-4 text-right"><div className="flex justify-end gap-2">{canManageReorderSettings && <button type="button" disabled={loading || saving} onClick={() => openEditor(row)} className={`${secondaryButton} h-9 px-3 disabled:opacity-50`} aria-label={`Edit reorder settings for ${row.product_name} in ${row.warehouse_name}`}><Pencil className="h-3.5 w-3.5" /> Edit</button>}{isSuperAdmin && (row.reorder_setting_id ? <CleanupAction type="reorder" id={row.reorder_setting_id} operation="delete" /> : <span className="text-xs text-slate-500" title="Live report; product default.">Live report</span>)}</div></td>}
                                     </tr>
                                 ))}
-                                {displayedRows.length === 0 && <tr><td colSpan={canManageReorderSettings ? 10 : 9} className="px-6 py-16 text-center"><Boxes className="mx-auto h-9 w-9 text-slate-300" /><p className="mt-3 font-medium">No inventory positions found</p><p className="mt-1 text-sm text-slate-500">{search.trim() ? 'No returned rows match your search. Clear the search to see the report.' : 'Try adjusting the server filters or including healthy stock.'}</p></td></tr>}
+                                {displayedRows.length === 0 && <tr><td colSpan={showActions ? 10 : 9} className="px-6 py-16 text-center"><Boxes className="mx-auto h-9 w-9 text-slate-300" /><p className="mt-3 font-medium">No inventory positions found</p><p className="mt-1 text-sm text-slate-500">{search.trim() ? 'No returned rows match your search. Clear the search to see the report.' : 'Try adjusting the server filters or including healthy stock.'}</p></td></tr>}
                             </tbody>
                         </table>
                     </div>

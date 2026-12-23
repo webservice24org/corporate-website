@@ -424,7 +424,8 @@ export default function Show({
                             </div>
                         </div>
 
-                        {can(
+                        {record.source === "self_attendance" && <span className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">Reviewed self attendance</span>}
+                        {record.source !== "self_attendance" && can(
                             "erp.attendance-records.process"
                         ) && (
                             <button

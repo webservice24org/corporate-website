@@ -1,0 +1,1 @@
+import{c as o}from"./createLucideIcon-B1whw-Ai.js";const t=[["path",{d:"M7 7h10v10",key:"1tivn9"}],["path",{d:"M7 17 17 7",key:"1vkiza"}]],h=o("arrow-up-right",t);const e=[["path",{d:"m9 18 6-6-6-6",key:"mthhwq"}]],r=o("chevron-right",e);const n=[["path",{d:"m15 18-6-6 6-6",key:"1wnfg3"}]],a=o("chevron-left",n);export{h as A,r as C,a};

@@ -8,6 +8,7 @@ import type {
     UnitOption,
 } from "@/types/product";
 import { ImagePlus, Package, Plus, Trash2, Upload, X } from "lucide-react";
+import RichTextEditor from "@/Components/Editor/RichTextEditor";
 import { useMemo } from "react";
 import type { FormEvent, ReactNode } from "react";
 
@@ -32,9 +33,6 @@ interface Props {
 
 const inputClasses =
     "h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-400 dark:border-slate-800 dark:bg-slate-950";
-
-const textareaClasses =
-    "w-full rounded-md border border-slate-200 bg-white p-3 text-sm outline-none focus:border-slate-400 dark:border-slate-800 dark:bg-slate-950";
 
 export default function ProductForm({
     mode,
@@ -169,7 +167,15 @@ export default function ProductForm({
     };
 
     return (
-        <form onSubmit={onSubmit} className="space-y-6">
+        <form onSubmit={(event) => {
+            // Editor toolbar/dialog controls must not publish the product.
+            const submitter = (event.nativeEvent as SubmitEvent).submitter;
+            if (event.target !== event.currentTarget || submitter?.closest(".corporate-rich-editor")) {
+                event.preventDefault();
+                return;
+            }
+            onSubmit(event);
+        }} className="space-y-6">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <h1 className="text-2xl font-semibold">
@@ -198,17 +204,16 @@ export default function ProductForm({
                     </Card>
 
                     <Card title="Product description">
-                        <Field error={errors.description}>
-                            <textarea
-                                rows={12}
-                                className={textareaClasses}
-                                value={data.description}
-                                placeholder="Write the full product description..."
-                                onChange={(event) =>
-                                    setData("description", event.target.value)
-                                }
-                            />
-                        </Field>
+                        <RichTextEditor
+                            value={data.description}
+                            onChange={(html) => setData("description", html)}
+                            uploadUrl="/erp/inventory/products/editor-image"
+                            minHeight={360}
+                        />
+                        <p className="mt-2 text-xs text-slate-500">
+                            If you edit HTML in Code mode, switch back to Visual before saving.
+                        </p>
+                        {errors.description && <p role="alert" className="mt-2 text-sm text-red-600">{errors.description}</p>}
                     </Card>
 
                     <Card title="Product data">
@@ -480,17 +485,15 @@ export default function ProductForm({
                     </Card>
 
                     <Card title="Product short description">
-                        <Field error={errors.short_description}>
-                            <textarea
-                                rows={6}
-                                className={textareaClasses}
-                                value={data.short_description}
-                                placeholder="A short summary for product cards and quick views..."
-                                onChange={(event) =>
-                                    setData("short_description", event.target.value)
-                                }
-                            />
-                        </Field>
+                        <RichTextEditor
+                            value={data.short_description}
+                            onChange={(html) => setData("short_description", html)}
+                            toolbar="icons"
+                            minHeight={160}
+                        />
+                        {errors.short_description && (
+                            <p role="alert" className="mt-2 text-sm text-red-600">{errors.short_description}</p>
+                        )}
                     </Card>
                 </main>
 

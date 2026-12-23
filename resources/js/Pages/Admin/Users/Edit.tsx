@@ -71,6 +71,7 @@ type UserProfile = {
 };
 
 type User = {
+    linked_employee_number?: string | null;
     id: number;
 
     name: string;
@@ -131,7 +132,7 @@ export default function Edit({
             "",
 
         employee_id:
-            profile?.employee_id ??
+            user.linked_employee_number ?? profile?.employee_id ??
             "",
 
         designation:
@@ -247,6 +248,7 @@ export default function Edit({
                 </div>
 
                 <UserForm
+                    linkedEmployeeNumber={user.linked_employee_number}
                     data={
                         data
                     }

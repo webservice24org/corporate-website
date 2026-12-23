@@ -14,6 +14,7 @@ class Employee extends Model
 
     protected $fillable = [
         'user_id',
+        'self_attendance_enabled',
 
         'company_id',
         'branch_id',
@@ -67,6 +68,7 @@ class Employee extends Model
     protected function casts(): array
     {
         return [
+            'self_attendance_enabled' => 'boolean',
             'date_of_birth' => 'date:Y-m-d',
 
             'joining_date' => 'date:Y-m-d',
@@ -77,6 +79,11 @@ class Employee extends Model
 
             'termination_date' => 'date:Y-m-d',
         ];
+    }
+
+    public function getDisplayPhotoAttribute(): ?string
+    {
+        return $this->user?->profile?->profile_photo ?: $this->photo;
     }
 
     public function user(): BelongsTo

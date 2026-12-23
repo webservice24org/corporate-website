@@ -1,0 +1,66 @@
+.wo {
+    --ink: #132939; --muted: #536779; --line: #dce5e7; --green: #066b59;
+    background: #f6f9f9; color: var(--ink); font-size: 15px; line-height: 1.5;
+    min-height: 78vh; overflow-wrap: anywhere;
+}
+.wo-wrap { max-width: 1180px; margin: auto; padding: 32px 32px 72px; }
+.wo nav, .wo-line, .wo-total, .wo-account, .wo nav span {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.wo nav span { gap: 20px; }
+.wo a, .wo nav button { display: inline-flex; gap: 7px; align-items: center; color: var(--green); font-size: 14px; font-weight: 600; cursor: pointer; }
+.wo a:hover, .wo nav button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.wo svg { flex: none; }
+.wo h1 { margin: 24px 0 26px; font-size: clamp(29px, 4vw, 38px); letter-spacing: -.04em; line-height: 1.16; font-weight: 650; }
+.wo h2, .wo h3 { font-size: 20px; font-weight: 625; line-height: 1.3; letter-spacing: -.02em; }
+.wo h2 { display: flex; align-items: center; gap: 10px; }
+.wo h2 svg { color: var(--green); }
+.wo h3 { font-size: 18px; }
+.wo-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); align-items: start; gap: 24px; }
+.wo-card { display: flex; flex-direction: column; gap: 21px; background: white; border: 1px solid var(--line); border-radius: 18px; padding: clamp(20px, 2.5vw, 30px); box-shadow: 0 6px 16px #10243204; min-width: 0; }
+.wo-item { display: flex; align-items: center; gap: 16px; }
+.wo-image { background: #f4f7f8; color: var(--muted); border-radius: 12px; width: 90px; height: 90px; display: grid; place-items: center; flex: none; overflow: hidden; }
+.wo-image img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+.wo-item h3 { margin: 3px 0; }
+.wo-card p, .wo-account { color: var(--muted); font-size: 14px; }
+.wo-account { background: #f0f7f6; padding: 12px 14px; border-radius: 10px; color: #18594d; }
+.wo-pair, .wo-areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.wo-areas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wo-field { display: flex; flex-direction: column; min-width: 0; gap: 7px; font-size: 14px; font-weight: 550; }
+.wo-field input, .wo-field textarea, .wo-field select {
+    width: 100%; border: 1px solid #cdd9df; border-radius: 9px; background-color: #fff;
+    padding: 10px 12px; min-height: 45px; color: var(--ink); font-size: 15px; font-weight: 400; resize: vertical;
+}
+.wo-field select { cursor: pointer; padding-right: 6px; }
+.wo-field :disabled { color: #65798b; background: #f2f5f6; cursor: default; }
+.wo :focus-visible { outline: 3px solid #9ad6c8; outline-offset: 2px; }
+.wo-field :is(input, textarea)::placeholder { color: #647588; }
+.wo [role="alert"] { font-size: 14px; color: #a12d28; }
+.wo-total { border-top: 1px solid var(--line); padding-top: 21px; }
+.wo-total strong { font-size: 19px; font-variant-numeric: tabular-nums; }
+.wo-card .wo-hint { font-size: 13px; line-height: 1.6; margin-top: -6px; }
+.wo-primary {
+    display: flex; justify-content: center; align-items: center; gap: 12px; border-radius: 10px; color: white;
+    background: var(--green); padding: 14px 20px; font-size: 16px; font-weight: 600; cursor: pointer;
+}
+.wo-primary:hover { background: #045949; }
+.wo-primary:disabled { opacity: .7; cursor: progress; }
+.wo-history { max-width: 800px; }
+.wo-history .wo-card { margin-bottom: 18px; gap: 16px; }
+.wo-history .wo-total span { text-transform: capitalize; }
+.wo-history h2, .wo-history h3 { margin-bottom: 4px; }
+.wo-badge { font-size: 13px; background: #e8f6f1; padding: 4px 10px; border-radius: 20px; color: #176755; font-weight: 550; }
+@media (max-width: 980px) {
+    .wo-wrap { max-width: 720px; }
+    .wo-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+}
+@media (max-width: 610px) {
+    .wo-wrap { padding: 22px 16px 44px; }
+    .wo nav span { gap: 12px; }
+    .wo-card { gap: 17px; padding: 18px; }
+    .wo-delivery .wo-pair, .wo-areas { grid-template-columns: minmax(0, 1fr); }
+    .wo-field input, .wo-field select, .wo-field textarea { font-size: 16px; }
+    .wo-image { width: 72px; height: 72px; }
+    .wo-total strong { font-size: 17px; }
+    .wo h1 { margin-block: 22px 20px; }
+}

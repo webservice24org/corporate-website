@@ -10,6 +10,7 @@ import {
 import {
     ChevronDown,
     FileText,
+    CalendarDays,
     LayoutDashboard,
     LogOut,
     Mail,
@@ -245,6 +246,9 @@ export default function AdminSidebar({
                                 }
                             />
                         )}
+
+                        {can("blogs.view") && <SidebarLink href="/admin/blogs" label="Blog Posts" icon={FileText} currentUrl={url} onClick={closeMobile} />}
+                        {can("events.view") && <SidebarLink href="/admin/events" label="Events" icon={CalendarDays} currentUrl={url} onClick={closeMobile} />}
 
                         {/* Contact Messages */}
                         {can(

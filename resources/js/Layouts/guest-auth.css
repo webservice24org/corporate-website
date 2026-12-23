@@ -1,0 +1,6 @@
+.guest-auth{display:grid;place-items:center;background:radial-gradient(ellipse at top left,#164e63,#020617 70%)}
+.guest-aside{background:linear-gradient(145deg,#115e59,#0f172a)}
+.guest-aside:after{content:'';position:absolute;width:360px;height:360px;border:1px solid #ffffff35;border-radius:50%;right:-140px;bottom:-140px;box-shadow:0 0 0 45px #ffffff0b,0 0 0 90px #ffffff08;animation:guest-float 7s ease-in-out infinite alternate}
+.guest-form{animation:guest-enter .55s ease-out}.guest-form input:focus{border-color:#0d9488;box-shadow:0 0 0 3px #14b8a625}.guest-form input{transition:box-shadow .2s,border-color .2s}
+@keyframes guest-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes guest-float{to{transform:translate(-35px,-30px)}}
+@media(prefers-reduced-motion:reduce){.guest-form,.guest-aside:after{animation:none}}

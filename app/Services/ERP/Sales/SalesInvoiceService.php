@@ -49,10 +49,12 @@ final class SalesInvoiceService
     /** @param array<string, mixed> $input */
     public function save(User $actor, array $input, ?int $id = null): SalesInvoice
     {
+        if ($id !== null) { abort_unless($actor->hasRole('super-admin'), 403); }
         $data = Validator::make($input, [
             'company_id' => ['required', 'integer', 'min:1'], 'sales_order_id' => ['required', 'integer', 'min:1'],
             'document_date' => ['required', 'date_format:Y-m-d'], 'due_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:document_date'], 'notes' => ['nullable', 'string', 'max:5000'],
             'revision' => [$id === null ? 'nullable' : 'required', 'integer', 'min:1'],
+            'change_note' => [$id === null ? 'nullable' : 'required', 'string', 'max:600'],
             'items' => ['required', 'array', 'min:1', 'max:100'], 'items.*.sales_delivery_item_id' => ['required', 'integer', 'min:1', 'distinct'], 'items.*.quantity' => ['required', 'regex:/\A[0-9]{1,5}(?:\.[0-9]{1,4})?\z/'],
         ])->validate();
 
@@ -80,6 +82,9 @@ final class SalesInvoiceService
             $before = $invoice === null ? [] : ['revision' => $invoice->getAttribute('revision'), 'grand_total' => $invoice->getAttribute('grand_total')];
             $terms = $order->getAttribute('terms_snapshot') ?? [];
             $terms['sales_invoice_source'] = ['id' => $order->getKey(), 'number' => $order->getAttribute('number')];
+            if (in_array($order->paymentMode(), ['cash_on_delivery', 'authorized_credit'], true)) {
+                $terms['sales_invoice_source']['payment_mode'] = $order->paymentMode();
+            }
             if ($invoice === null) {
                 $invoice = SalesInvoice::query()->create([
                     ...$order->only(['customer_id', 'currency_code', 'customer_snapshot', 'billing_address_snapshot', 'shipping_address_snapshot']),
@@ -94,6 +99,8 @@ final class SalesInvoiceService
                 SalesInvoiceItem::query()->create([...$row, 'sales_invoice_id' => $invoice->getKey(), 'line_number' => $index + 1]);
             }
             $this->audit->record($actor, (int) $company->getKey(), 'invoice', (int) $invoice->getKey(), $id === null ? 'create' : 'edit', $before, ['revision' => $invoice->getAttribute('revision'), 'grand_total' => $invoice->getAttribute('grand_total')]);
+
+            app(\App\Services\Storefront\InvoiceChangeNotice::class)->record($actor, $order, $invoice, $id === null ? 'created' : 'updated', $id === null ? null : $data['change_note']);
 
             return $invoice;
         }, 3);
@@ -137,6 +144,10 @@ final class SalesInvoiceService
             $terms = $invoice->getAttribute('terms_snapshot') ?? [];
             $trace = $terms['sales_invoice_source'] ?? [];
             unset($terms['sales_invoice_source']);
+            if (($order->paymentMode() === 'cash_on_delivery' || isset($trace['payment_mode']))
+                && ($trace['payment_mode'] ?? null) !== $order->paymentMode()) {
+                $this->fail('source', 'Invoice payment terms must match the confirmed order.');
+            }
             if ((int) ($trace['id'] ?? 0) !== (int) $order->getKey() || ($trace['number'] ?? null) !== $order->getAttribute('number') || $this->canonical($terms) !== $this->canonical($order->getAttribute('terms_snapshot') ?? [])) {
                 $this->fail('source', 'Invoice terms or source trace changed.');
             }
@@ -170,6 +181,7 @@ final class SalesInvoiceService
             $this->audit->record($actor, (int) $company->getKey(), 'invoice', $id, 'issue', ['status' => 'draft', 'revision' => $revision], ['status' => 'issued', 'revision' => $revision + 1, 'grand_total' => $invoice->getAttribute('grand_total')]);
 
             $this->accounting->complete($actor, (int) $invoice->getAttribute('company_id'), 'sales_invoice', $id, true);
+            app(\App\Services\Storefront\InvoiceChangeNotice::class)->record($actor, $order, $invoice, 'issued');
 
             return $invoice;
         }, 3);
@@ -375,6 +387,9 @@ final class SalesInvoiceService
 
     private function date(SalesOrder $order, string $date, string $due, string $timezone): void
     {
+        if ($order->paymentMode() === 'cash_on_delivery' && $due !== $date) {
+            $this->fail('due_date', 'Cash on Delivery invoices are payable immediately; the due date must equal the invoice date.');
+        }
         if ($date < $order->getAttribute('document_date')->format('Y-m-d') || $date > now($timezone)->toDateString() || $due < $date) {
             $this->fail('document_date', 'Review invoice and due dates against the order and company-local date.');
         }

@@ -16,6 +16,7 @@ test('email verification screen can be rendered', function () {
 test('email can be verified', function () {
     $user = User::factory()->unverified()->create();
 
+    $user->assignRole(\Spatie\Permission\Models\Role::findOrCreate('super-admin', 'web'));
     Event::fake();
 
     $verificationUrl = URL::temporarySignedRoute(

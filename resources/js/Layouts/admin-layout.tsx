@@ -1,3 +1,5 @@
+import NotificationBell from "@/Components/ERP/NotificationBell";
+import TopbarProfile from "@/Components/Shared/TopbarProfile";
 import type {
     PropsWithChildren,
 } from "react";
@@ -14,7 +16,6 @@ import {
 import {
     Menu,
     PanelsTopLeft,
-    User,
 } from "lucide-react";
 
 import FlashMessages from "@/Components/FlashMessages";
@@ -96,6 +97,7 @@ export default function AdminLayout({
 
                         {/* Top-right actions */}
                         <div className="flex items-center gap-3">
+                            {user?.has_employee_portal && <Link href="/employee/attendance" className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700 sm:text-sm">My attendance</Link>}
                             {can(
                                 "erp.dashboard.view",
                             ) && (
@@ -120,24 +122,8 @@ export default function AdminLayout({
                                 </Link>
                             )}
 
-                            <div className="hidden text-right sm:block">
-                                <div className="text-sm font-semibold text-slate-800">
-                                    {user?.name ??
-                                        "Administrator"}
-                                </div>
-
-                                <div className="text-xs text-slate-500">
-                                    {user?.email ??
-                                        ""}
-                                </div>
-                            </div>
-
-                            <Link
-                                href="/profile"
-                                className="flex size-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200"
-                            >
-                                <User className="size-4" />
-                            </Link>
+                            <NotificationBell panel="cms" />
+                            <TopbarProfile user={user} panel="cms" />
                         </div>
                     </header>
 

@@ -1,3 +1,4 @@
+import { CleanupAction } from '@/Components/ERP/Inventory/CleanupAction';
 
 import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
@@ -43,6 +44,7 @@ type TransferItem = {
 };
 
 type StockTransfer = {
+    cleanup_archived?: boolean;
     id: number;
     document_number: string;
     transfer_date: string;
@@ -222,6 +224,7 @@ export default function Show({
             <Head
                 title={`Stock Transfer ${stockTransfer.document_number}`}
             />
+            <div className="p-4"><CleanupAction type="transfer" id={stockTransfer.id} operation={stockTransfer.status === 'draft' ? 'delete' : stockTransfer.cleanup_archived ? 'restore' : 'archive'} archived={!!stockTransfer.cleanup_archived} /></div>
 
             <main className="mx-auto w-full min-w-0 max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
                 {/* Header */}

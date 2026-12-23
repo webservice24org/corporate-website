@@ -9,11 +9,21 @@ test('registration screen can be rendered', function () {
 test('new users can register', function () {
     $response = $this->post('/register', [
         'name' => 'Test User',
+        'roles' => ['depot', 'dealer', 'super-admin'],
         'email' => 'test@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'password' => 'Strong-pass-2026',
+        'password_confirmation' => 'Strong-pass-2026',
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('admin.dashboard', absolute: false));
+    expect(auth()->user()->getRoleNames()->all())->toBe(['general-customer']);
+    $response->assertRedirect(route('website.orders.index', absolute: false));
+});
+
+test('public registration rejects weak passwords', function () {
+    $this->post('/register', [
+        'name' => 'Weak Password', 'email' => 'weak@example.com',
+        'password' => 'password', 'password_confirmation' => 'password',
+    ])->assertSessionHasErrors('password');
+    $this->assertGuest();
 });

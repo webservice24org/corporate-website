@@ -11,12 +11,16 @@ import { messageRegistry } from "./registries/messageRegistry";
 import { valuesRegistry } from "./registries/valuesRegistry";
 import { contactRegistry } from "./registries/contactRegistry";
 import { mapRegistry } from "./registries/mapRegistry";
+import { productRegistry } from "./registries/productRegistry";
 import { teamRegistry } from "./registries/teamRegistry";
+
+import { blogRegistry, eventRegistry, certificateRegistry } from "./registries/cmsContentRegistry";
 
 export const sectionRegistry: SectionGroup[] = [
     heroRegistry,
     aboutRegistry,
     servicesRegistry,
+    productRegistry,
     galleryRegistry,
     videoGalleryRegistry,
     pageBannerRegistry,
@@ -26,6 +30,9 @@ export const sectionRegistry: SectionGroup[] = [
     contactRegistry,
     mapRegistry,
     teamRegistry,
+    blogRegistry,
+    eventRegistry,
+    certificateRegistry,
 ];
 
 export function getSectionGroup(type: string) {

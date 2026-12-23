@@ -37,6 +37,7 @@ import {
     useAuthorization,
 } from "@/hooks/useAuthorization";
 type User = {
+    employee?: { employee_number: string } | null;
     id: number;
 
     name: string;
@@ -321,7 +322,7 @@ export default function Index({
                                                 <td className="px-5 py-4">
                                                     <div className="space-y-1">
                                                         <div className="font-medium">
-                                                            {user
+                                                            {user.employee?.employee_number ?? user
                                                                 .profile
                                                                 ?.employee_id ??
                                                                 "—"}

@@ -1,0 +1,11 @@
+.agreement-rich-wording{overflow-wrap:anywhere;line-height:1.55;white-space:normal}
+.agreement-rich-wording p,.agreement-rich-wording div{margin:0 0 .6em;min-height:1em}
+.agreement-rich-wording ul,.agreement-rich-wording ol{margin:.5em 0 .8em;padding-inline-start:1.8em}
+.agreement-rich-wording ul{list-style:disc}.agreement-rich-wording ol{list-style:decimal}
+.agreement-rich-wording li p{margin:0}.agreement-rich-wording blockquote{border-inline-start:2px solid #aaa;padding-inline-start:1em;margin:.6em 0}
+.agreement-rich-wording h1,.agreement-rich-wording h2,.agreement-rich-wording h3,.agreement-rich-wording h4,.agreement-rich-wording h5,.agreement-rich-wording h6{font-weight:700;margin:.9em 0 .4em}
+.agreement-rich-wording h1{font-size:1.5em}.agreement-rich-wording h2{font-size:1.3em}.agreement-rich-wording h3{font-size:1.15em}
+.agreement-rich-wording a{color:#4338ca;text-decoration:underline}
+.agreement-rich-wording pre{white-space:pre-wrap}.agreement-rich-wording hr{border:0;border-top:1px solid #aaa;margin:1em 0}
+.agreement-rich-wording .agreement-page-break{min-height:0;border-top:1px dashed #94a3b8;margin:1.2em 0;text-align:center;color:#64748b;font:11px system-ui,sans-serif}
+.agreement-rich-wording .agreement-page-break::before{content:"Page break";position:relative;top:-.7em;background:white;padding:0 .5em}

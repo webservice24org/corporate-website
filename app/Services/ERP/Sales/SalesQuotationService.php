@@ -8,6 +8,7 @@ use App\Models\Company;
 use App\Models\Lead;
 use App\Models\ProductVariant;
 use App\Models\SalesQuotation;
+use App\Models\SalesOrder;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -87,6 +88,10 @@ final class SalesQuotationService
                 $document->setAttribute('revision', (int) $document->getAttribute('revision') + 1);
             }
             $snapshot = $this->party($actor, $company, $data);
+            if ($id !== null && \App\Models\WebsiteOrder::query()->where('company_id', $companyId)->where('sales_quotation_id', $id)->exists()
+                && (int) ($snapshot['customer_id'] ?? 0) !== (int) $document->getAttribute('customer_id')) {
+                throw ValidationException::withMessages(['customer_id' => 'The customer of a website-order quotation cannot be changed.']);
+            }
             $snapshot['terms_snapshot'] = [...($snapshot['terms_snapshot'] ?? []), 'issuer' => $company->only(['name', 'address', 'phone', 'email'])];
             $document->forceFill([
                 ...$snapshot, 'lead_id' => $data['lead_id'] ?? null, 'opportunity_id' => $data['opportunity_id'] ?? null,
@@ -133,7 +138,7 @@ final class SalesQuotationService
             if ($action === 'accept' && $document->getAttribute('status') === 'accepted') {
                 return $document;
             }
-            $this->guard->lockForAction($actor, $companyId, 'quotation', $id, $action);
+            $this->guard->lockForAction($actor, $companyId, 'quotation', $id, $action, $reason);
             $this->guard->assertRevision($document, $revision);
             $before = (string) $document->getAttribute('status');
             $expired = $this->expired($document, $company);
@@ -176,6 +181,57 @@ final class SalesQuotationService
             }
             $document->save();
             $this->audit->record($actor, $companyId, 'quotation', $id, $action, ['status' => $before, 'revision' => $revision], ['status' => $target, 'revision' => $revision + 1], $reason);
+
+            return $document;
+        }, 3);
+    }
+
+    /**
+     * Amend only a submitted, not-yet-approved quotation. Return it to draft
+     * so the changed validity is reviewed through the normal approval flow.
+     */
+    public function extendValidity(User $actor, int $id, int $revision, string $validUntil, string $reason): SalesQuotation
+    {
+        if (! $actor->hasRole('super-admin')) {
+            throw new AuthorizationException('Only Super Admin can extend a submitted quotation.');
+        }
+        $data = Validator::make(['valid_until' => $validUntil, 'reason' => trim($reason)], [
+            'valid_until' => ['required', 'date_format:Y-m-d'],
+            'reason' => ['required', 'string', 'max:1900'],
+        ])->validate();
+
+        return DB::transaction(function () use ($actor, $id, $revision, $data): SalesQuotation {
+            $found = $this->find($actor, $id, 'erp.sales-quotations.edit');
+            $companyId = (int) $found->getAttribute('company_id');
+            $company = $this->access->authorize($actor, $companyId, 'erp.sales-quotations.edit', true);
+            $document = SalesQuotation::query()->where('company_id', $companyId)->lockForUpdate()->findOrFail($id);
+            $this->guard->assertRevision($document, $revision);
+            if ($document->getAttribute('status') !== 'submitted'
+                || $document->getAttribute('approved_by') !== null
+                || $document->getAttribute('approved_at') !== null
+                || $document->getAttribute('sent_at') !== null
+                || $document->getAttribute('accepted_at') !== null
+                || SalesOrder::query()->where('company_id', $companyId)->where('sales_quotation_id', $id)->exists()) {
+                throw ValidationException::withMessages(['status' => 'Only submitted, unapproved quotations without a sales order can be extended.']);
+            }
+
+            $previous = $document->getAttribute('valid_until')?->format('Y-m-d');
+            $today = now((string) $company->getAttribute('timezone'))->toDateString();
+            if ($data['valid_until'] <= $today
+                || ($previous !== null && $data['valid_until'] <= $previous)
+                || $data['valid_until'] < $document->getAttribute('document_date')->format('Y-m-d')) {
+                throw ValidationException::withMessages(['valid_until' => 'Choose a date later than today and the previous validity date, and not before the document date.']);
+            }
+
+            $before = ['status' => 'submitted', 'valid_until' => $previous, 'revision' => $revision,
+                'submitted_at' => $document->getAttribute('submitted_at')?->toDateTimeString()];
+            $document->forceFill([
+                'status' => 'draft', 'valid_until' => $data['valid_until'], 'submitted_at' => null,
+                'revision' => $revision + 1, 'updated_by' => $actor->getKey(),
+            ])->save();
+            $this->audit->record($actor, $companyId, 'quotation', $id, 'edit', $before,
+                ['status' => 'draft', 'valid_until' => $data['valid_until'], 'revision' => $revision + 1, 'submitted_at' => null],
+                'Validity extended from '.($previous ?? 'unset').' to '.$data['valid_until'].'; returned to draft. '.$data['reason']);
 
             return $document;
         }, 3);

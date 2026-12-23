@@ -30,6 +30,8 @@ import {
     useState,
 } from "react";
 
+import { employeeCompanyLabel } from "./company-label";
+
 type NamedRelation = {
     id: number;
     name: string;
@@ -117,6 +119,7 @@ type Employee = {
     id: number;
 
     employee_number: string;
+    display_photo?: string | null;
 
     first_name: string;
 
@@ -234,7 +237,8 @@ type Employee = {
         | string
         | null;
 
-    company: NamedRelation;
+    company_id: number | null;
+    company: NamedRelation | null;
 
     branch:
         | NamedRelation
@@ -387,9 +391,9 @@ export default function Show({
                 <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
                     <div className="p-6">
                         <div className="flex flex-col gap-5 md:flex-row md:items-center">
-                            {employee.photo ? (
+                            {(employee.display_photo ?? employee.photo) ? (
                                 <img
-                                    src={`/storage/${employee.photo}`}
+                                    src={`/storage/${employee.display_photo ?? employee.photo}`}
                                     alt={
                                         fullName
                                     }
@@ -434,7 +438,7 @@ export default function Show({
                                         <Building2 className="size-4" />
 
                                         {
-                                            employee.company.name
+                                            employeeCompanyLabel(employee)
                                         }
                                     </span>
 
@@ -462,7 +466,7 @@ export default function Show({
                                 <Info
                                     label="Company"
                                     value={
-                                        employee.company.name
+                                        employeeCompanyLabel(employee)
                                     }
                                 />
 

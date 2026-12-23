@@ -10,12 +10,15 @@ const events = [
     { key: 'dealer.submitted', label: 'Dealer application submitted' },
     { key: 'dealer.approved', label: 'Dealer application approved' },
     { key: 'employee.created', label: 'Employee created' },
+    { key: 'attendance.checkin_reminder', label: 'Attendance check-in reminder' },
+    { key: 'attendance.missing_checkout', label: 'Attendance missing checkout' },
+    { key: 'attendance.reviewed', label: 'Attendance review result' },
 ];
 const input = 'mt-1 w-full rounded border border-slate-300 bg-white p-2 text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-white';
 const panel = 'rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900';
 function defaults(event: string, audience: string, channel: string) {
     const label = events.find(item => item.key === event)?.label ?? 'Business notification';
-    const body = event === 'employee.created'
+    const body = event.startsWith('attendance.') ? 'Hello {name}, your attendance for {reference}: {status}. Please check your employee portal or contact HR.' : event === 'employee.created'
         ? 'Your employee record has been created. Please contact the administration team for further information.'
         : audience === 'admin'
             ? `${label}. Please review the application in the administration area.`
@@ -47,8 +50,8 @@ export default function Edit({ templates, settings, canEdit }: Props) {
     }
 
     return <AdminLayout><Head title="Business notifications" /><div className="space-y-5">
-        <header><h1 className="text-2xl font-semibold">Business notification settings</h1><p className="mt-1 text-sm text-slate-500">Configure notifications for depot and dealer applications and employee creation.</p></header>
-        <p className="rounded border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950">Enable automation and the required templates to queue new events. The worker command sends pending messages. Existing records are not backfilled.</p>
+        <header><h1 className="text-2xl font-semibold">Business notification settings</h1><p className="mt-1 text-sm text-slate-500">Configure notifications for depot/dealer applications, employee creation and attendance.</p></header>
+        <p className="rounded border border-amber-400 bg-amber-50 p-4 text-sm text-amber-950">Enable automation and the required templates to queue new events. The worker command sends pending messages. Attendance sends only for opted-in policies and current eligible reminder/recent review events. Other business records are not backfilled.</p>
         <div className="flex flex-wrap gap-4 text-sm"><Link className="underline" href="/admin/mail-settings">SMTP settings</Link><Link className="underline" href="/admin/sms-bd-settings">SMS.BD settings</Link><Link className="underline" href="/admin/notification-history">Delivery history</Link></div>
         <form onSubmit={saveContacts} className={`${panel} space-y-3`}><h2 className="font-semibold">Administrator contacts</h2>
             <p className="text-sm text-slate-500">These global administrator contacts receive enabled depot and dealer messages from all companies. Employee creation only notifies the employee.</p>
@@ -59,8 +62,8 @@ export default function Edit({ templates, settings, canEdit }: Props) {
         </form>
         <form onSubmit={saveTemplate} className={`${panel} space-y-3`}><h2 className="font-semibold">Message template</h2>
             <div className="grid gap-3 sm:grid-cols-3">
-                <label>Event<select className={input} value={form.data.event} onChange={e => select(e.target.value, e.target.value === 'employee.created' ? 'employee' : 'applicant', form.data.channel)}>{events.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
-                <label>Recipient<select className={input} value={form.data.audience} onChange={e => select(form.data.event, e.target.value, form.data.channel)}>{form.data.event === 'employee.created' ? <option value="employee">Employee</option> : <><option value="applicant">Applicant</option><option value="admin">Administrator</option></>}</select></label>
+                <label>Event<select className={input} value={form.data.event} onChange={e => select(e.target.value, (e.target.value === 'employee.created' || e.target.value.startsWith('attendance.')) ? 'employee' : 'applicant', form.data.channel)}>{events.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
+                <label>Recipient<select className={input} value={form.data.audience} onChange={e => select(form.data.event, e.target.value, form.data.channel)}>{(form.data.event === 'employee.created' || form.data.event.startsWith('attendance.')) ? <option value="employee">Employee</option> : <><option value="applicant">Applicant</option><option value="admin">Administrator</option></>}</select></label>
                 <label>Channel<select className={input} value={form.data.channel} onChange={e => select(form.data.event, form.data.audience, e.target.value)}><option value="email">Email</option><option value="sms">SMS</option></select></label>
             </div>
             {form.data.channel === 'email' && <label className="block">Subject<input className={input} required maxLength={255} disabled={!canEdit} value={form.data.subject} onChange={e => form.setData('subject', e.target.value)} /></label>}

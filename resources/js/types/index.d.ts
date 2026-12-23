@@ -8,6 +8,7 @@ export interface User {
     permissions: string[];
 
     is_super_admin: boolean;
+    has_employee_portal?: boolean;
 
     profile_photo?: string | null;
     designation?: string | null;

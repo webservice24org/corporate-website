@@ -231,6 +231,9 @@ class AttendanceRecordController extends Controller
         AttendanceRecord $attendanceRecord,
         AttendanceProcessor $processor
     ): RedirectResponse {
+        if ($attendanceRecord->source === 'self_attendance') {
+            return back()->with('error', 'Reviewed self attendance is protected from automatic reprocessing. Review the original evidence and any later device logs with Super Admin.');
+        }
         $result =
             $processor->reprocessRecord(
                 $attendanceRecord

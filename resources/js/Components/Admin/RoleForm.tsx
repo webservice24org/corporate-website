@@ -294,6 +294,14 @@ export default function RoleForm({
 function formatPermission(
     permission: string,
 ) {
+    const inventoryCleanup: Record<string, string> = {
+        'erp.inventory-stock.delete': 'Warehouse stock — delete unused balance',
+        'erp.stock-movements.delete': 'Stock movements — archive / restore / delete eligible test data',
+        'erp.opening-stocks.delete': 'Opening stock — delete draft / archive',
+        'erp.low-stock-reports.delete': 'Low stock report — reset warehouse override',
+        'erp.stock-transfers.delete': 'Stock transfers — delete draft / archive',
+    };
+    if (inventoryCleanup[permission]) return inventoryCleanup[permission];
     const action =
         permission.split(".")[1] ??
         permission;

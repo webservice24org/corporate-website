@@ -7,6 +7,7 @@ export type StockItem = {
     variant: { id: number; name: string; sku: string | null } | null;
 };
 export type OpeningStock = {
+    cleanup_archived?: number | boolean | null;
     id: number; company_id: number; warehouse_id: number; document_number: string;
     document_date: string; status: string; notes: string | null;
     total_items: number; total_quantity: string | number; total_value: string | number;

@@ -19,3 +19,9 @@ Schedule::command(
 Schedule::command('inventory:scan-low-stock-alerts')
     ->everyFiveMinutes()
     ->withoutOverlapping(15);
+
+// Only attendance deliveries are dispatched by this scheduled command. Templates and employee policies are opt-in.
+Schedule::command('attendance:scan-notifications')->everyFiveMinutes()->withoutOverlapping(30);
+
+// Catch directly imported biometric rows, late employee mappings and interrupted in-app dispatch.
+Schedule::command('attendance:sync-bell')->everyMinute()->withoutOverlapping(10);

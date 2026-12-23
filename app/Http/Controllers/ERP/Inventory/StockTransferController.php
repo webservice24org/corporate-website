@@ -69,6 +69,8 @@ class StockTransferController extends Controller
             $query->where('status', $request->input('status'));
         }
 
+        \App\Services\Inventory\InventoryCleanup::listing($query, 'transfer', (string) $request->input('cleanup_view', 'all'));
+
         return Inertia::render('ERP/Inventory/StockTransfers/Index', [
             'stockTransfers' => $query->orderByDesc('transfer_date')->orderByDesc('id')->paginate(15)->withQueryString(),
             'filters' => $request->only(['search', 'company_id', 'status']),
@@ -122,6 +124,8 @@ class StockTransferController extends Controller
     {
         $this->authorizeCompany((int) $stockTransfer->company_id);
 
+        $stockTransfer->setAttribute('cleanup_archived', \App\Services\Inventory\InventoryCleanup::archived($stockTransfer, 'transfer'));
+
         return Inertia::render('ERP/Inventory/StockTransfers/Show', [
             'stockTransfer' => $stockTransfer->load(['company:id,name', 'sourceWarehouse:id,company_id,name,code', 'destinationWarehouse:id,company_id,name,code', 'creator:id,name', 'poster:id,name', 'items.product:id,company_id,name,sku', 'items.variant:id,product_id,name,sku']),
         ]);
@@ -166,20 +170,12 @@ class StockTransferController extends Controller
         return redirect()->route('erp.inventory.stock-transfers.show', $stockTransfer)->with('success', 'Stock transfer draft updated.');
     }
 
-    public function destroy(StockTransfer $stockTransfer): RedirectResponse
+    public function destroy(Request $request, StockTransfer $stockTransfer): RedirectResponse
     {
-        $this->authorizeCompany((int) $stockTransfer->company_id);
-        DB::transaction(function () use ($stockTransfer) {
-            Company::query()->whereKey($stockTransfer->company_id)->lockForUpdate()->firstOrFail();
-            $locked = StockTransfer::query()->lockForUpdate()->findOrFail($stockTransfer->id);
-            if ((int) $locked->company_id !== (int) $stockTransfer->company_id) {
-                throw ValidationException::withMessages(['company_id' => 'Transfer company changed; reload before editing.']);
-            }
-            $this->ensureDraft($locked);
-            $locked->delete();
-        }, 5);
-
-        return redirect()->route('erp.inventory.stock-transfers.index')->with('success', 'Stock transfer draft deleted.');
+        \App\Services\Inventory\InventoryCleanup::authorize($request->user(), 'transfer');
+        $data = $request->validate(['reason' => 'required|string|min:3|max:1000']);
+        app(\App\Services\Inventory\InventoryCleanup::class)->perform($request->user(), 'transfer', (int) $stockTransfer->id, 'delete', $data['reason']);
+        return redirect()->route('erp.inventory.stock-transfers.index')->with('success', 'Draft deleted and audited.');
     }
 
     public function post(StockTransfer $stockTransfer, StockTransferService $service): RedirectResponse

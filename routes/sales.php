@@ -13,6 +13,7 @@ use App\Http\Controllers\ERP\Sales\SalesQuotationController;
 use App\Http\Controllers\ERP\Sales\SalesReportController;
 use App\Http\Controllers\ERP\Sales\SalesReservationController;
 use App\Http\Controllers\ERP\Sales\SalesReturnController;
+use App\Http\Controllers\ERP\Sales\WebsiteOrderController;
 use Illuminate\Support\Facades\Route;
 
 // Include ONLY inside the existing authenticated /erp, erp. route group.
@@ -30,7 +31,15 @@ Route::prefix('sales/quotations')->name('sales.quotations.')->group(function ():
     Route::get('/{quotation}/print', [SalesQuotationController::class, 'print'])->whereNumber('quotation')->middleware('can:erp.sales-quotations.view')->name('print');
     Route::get('/{quotation}/edit', [SalesQuotationController::class, 'edit'])->whereNumber('quotation')->middleware('can:erp.sales-quotations.edit')->name('edit');
     Route::put('/{quotation}', [SalesQuotationController::class, 'update'])->whereNumber('quotation')->middleware('can:erp.sales-quotations.edit')->name('update');
+    Route::post('/{quotation}/extend-validity', [SalesQuotationController::class, 'extendValidity'])->whereNumber('quotation')->middleware('can:erp.sales-quotations.edit')->name('extend-validity');
     Route::post('/{quotation}/{action}', [SalesQuotationController::class, 'action'])->whereNumber('quotation')->whereIn('action', ['submit', 'approve', 'reject', 'send', 'accept', 'expire', 'cancel', 'resolve-lead'])->name('action');
+});
+
+Route::prefix('sales/website-orders')->name('sales.website-orders.')->middleware('can:erp.sales-orders.view')->group(function (): void {
+    Route::get('/', [WebsiteOrderController::class, 'index'])->name('index');
+    Route::patch('/{id}', [WebsiteOrderController::class, 'review'])->whereNumber('id')->name('review');
+    Route::post('/{id}/quotation', [WebsiteOrderController::class, 'quotation'])->whereNumber('id')
+        ->middleware(['can:erp.sales-quotations.create', 'can:erp.sales-quotations.view', 'can:erp.sales-customers.select'])->name('quotation');
 });
 
 Route::prefix('sales/orders')->name('sales.orders.')->group(function (): void {

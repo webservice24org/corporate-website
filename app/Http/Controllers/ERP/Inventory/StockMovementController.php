@@ -288,6 +288,8 @@ class StockMovementController extends Controller
                 $summaryQuery
             );
 
+        \App\Services\Inventory\InventoryCleanup::listing($query, 'movement', (string) $request->input('cleanup_view', 'all'));
+
         $movements =
             $query
                 ->orderByDesc(

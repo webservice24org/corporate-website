@@ -49,6 +49,7 @@ final class SalesOrderManagementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['sales-payment.super_admin_credit_authorization' => false]);
         $this->seed(SalesPermissionSeeder::class);
         $this->company = Company::query()->create(['name' => 'Sales A', 'code' => 'SO-A', 'status' => 'active', 'currency_code' => 'BDT']);
         $this->customer = Customer::query()->create(['company_id' => $this->company->getKey(), 'name' => 'Order customer', 'phone' => '01700000000', 'credit_limit' => '1000.00', 'is_active' => true]);
@@ -283,6 +284,60 @@ final class SalesOrderManagementTest extends TestCase
         $this->assertFalse($confirmed->getAttribute('credit_check_snapshot')['within_limit']);
         $this->assertSame(1, DB::table('sales_document_events')->where('document_type', 'order')->where('action', 'credit-override')->count());
         $this->assertSame(1, DB::table('sales_document_events')->where('document_type', 'order')->where('action', 'confirm')->count());
+    }
+
+    public function test_cod_confirmation_keeps_actual_exposure_and_does_not_create_a_payment(): void
+    {
+        $this->customer->update(['credit_limit' => '0.00']);
+        $order = $this->approved();
+        $url = '/erp/sales/orders/'.$order->id.'/confirm';
+        $this->actingAs($this->creator)->from('/erp/sales/orders/'.$order->id)
+            ->post($url, ['revision' => $order->revision])->assertSessionHasErrors('credit');
+        $this->assertSame('approved', $order->fresh()->status);
+        $this->post($url, ['revision' => $order->revision, 'payment_mode' => 'cash_on_delivery'])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $confirmed = $order->fresh();
+        $this->assertSame('confirmed', $confirmed->status);
+        $this->assertSame('cash_on_delivery', $confirmed->paymentMode());
+        $this->assertSame('200.00', $confirmed->credit_check_snapshot['projected_exposure']);
+        $this->assertFalse($confirmed->credit_check_snapshot['within_limit']);
+        $this->assertNull($confirmed->credit_override_by);
+        $this->assertSame('0.00', $this->customer->fresh()->credit_limit);
+        $this->assertDatabaseCount('customer_receipts', 0);
+        $this->assertDatabaseCount('sales_invoices', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->post($url, ['revision' => $order->revision, 'payment_mode' => 'cash_on_delivery'])->assertSessionHasNoErrors();
+        $this->post($url, ['revision' => $order->revision])->assertSessionHasErrors('payment_mode');
+        $this->assertSame(1, DB::table('sales_document_events')->where('document_type', 'order')->where('document_id', $order->id)->where('action', 'confirm')->count());
+
+        $candidate = $this->approved();
+        $exposure = app(SalesOrderService::class)->creditPreview($this->creator, $candidate->id);
+        $this->assertSame('200.00', $exposure['unbilled_commitments']);
+        $this->assertSame('400.00', $exposure['projected_exposure']);
+    }
+
+    public function test_super_admin_credit_authorization_is_opt_in_requires_notes_and_preserves_credit_limit(): void
+    {
+        $this->customer->update(['credit_limit' => '0.00']);
+        $order = $this->approved();
+        $url = '/erp/sales/orders/'.$order->id.'/credit-override';
+        $payload = ['revision' => $order->revision, 'reason' => 'Authorize this order only'];
+        $this->actingAs($this->creator)->post($url, $payload)->assertForbidden();
+        config(['sales-payment.super_admin_credit_authorization' => true]);
+        $this->from('/erp/sales/orders/'.$order->id)->post($url, [...$payload, 'reason' => ''])->assertSessionHasErrors('reason');
+        $this->assertSame('approved', $order->fresh()->status);
+        $this->post($url, $payload)->assertSessionHasNoErrors()->assertRedirect();
+        $confirmed = $order->fresh();
+        $this->assertSame('confirmed', $confirmed->status);
+        $this->assertSame('authorized_credit', $confirmed->paymentMode());
+        $this->assertSame('super_admin_credit_authorization', $confirmed->credit_check_snapshot['authorization_mode']);
+        $this->assertSame($this->creator->id, $confirmed->credit_override_by);
+        $this->assertSame($payload['reason'], $confirmed->credit_override_reason);
+        $this->assertSame($this->approver->id, $confirmed->approved_by);
+        $this->assertSame('0.00', $this->customer->fresh()->credit_limit);
+        $this->assertDatabaseHas('sales_document_events', ['document_type' => 'order', 'document_id' => $order->id, 'action' => 'credit-override', 'actor_id' => $this->creator->id, 'reason' => $payload['reason']]);
+        $this->assertDatabaseCount('customer_receipts', 0);
+        $this->assertDatabaseCount('sales_invoices', 0);
     }
 
     public function test_preview_does_not_post_and_confirmation_rechecks_changed_limit(): void

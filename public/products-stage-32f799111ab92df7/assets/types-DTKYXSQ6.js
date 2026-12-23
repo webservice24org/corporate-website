@@ -1,0 +1,1 @@
+const e="inline-flex items-center justify-center rounded-lg border bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50",t="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";export{e as b,t as i};

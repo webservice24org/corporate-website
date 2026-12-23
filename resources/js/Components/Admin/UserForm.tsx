@@ -64,6 +64,7 @@ type Props = {
     currentPhoto?: string | null;
 
     editing?: boolean;
+    linkedEmployeeNumber?: string | null;
 };
 
 export default function UserForm({
@@ -73,6 +74,7 @@ export default function UserForm({
     roles,
     currentPhoto = null,
     editing = false,
+    linkedEmployeeNumber,
 }: Props) {
     const toggleRole = (
         role: string,
@@ -344,8 +346,9 @@ export default function UserForm({
                     >
                         <input
                             value={
-                                data.employee_id
+                                linkedEmployeeNumber ?? data.employee_id
                             }
+                            readOnly={!!linkedEmployeeNumber}
                             onChange={(
                                 event,
                             ) =>
@@ -362,6 +365,7 @@ export default function UserForm({
                         />
                     </Field>
 
+                    {linkedEmployeeNumber && <p className="text-xs text-slate-500">Employee ID is managed in the linked HR employee record.</p>}
                     <Field label="Phone">
                         <input
                             value={
@@ -591,7 +595,7 @@ export default function UserForm({
             {/* Roles */}
             <Panel
                 title="Roles & Access"
-                description="Assign one or more roles to this user."
+                description="Super Admin assigns Depot or Dealer here. Link this user as Manager on the approved CRM record for website orders."
             >
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {roles.map(

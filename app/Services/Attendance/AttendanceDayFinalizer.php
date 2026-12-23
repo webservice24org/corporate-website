@@ -206,6 +206,11 @@ class AttendanceDayFinalizer
         string $timezone,
         array &$summary
     ): void {
+        // Never change an already locked/closed payroll period.
+        if (AttendanceProductionPolicy::payrollLocked((int)$employee->company_id,$attendanceDate,true)) {
+            $summary['existing_attendance_skipped']++;
+            return;
+        }
         $assignment =
             EmployeeShiftAssignment::query()
                 ->with('shift')
@@ -276,6 +281,11 @@ class AttendanceDayFinalizer
                 )
                 ->lockForUpdate()
                 ->first();
+
+        if ($record?->source === 'self_attendance') {
+            $summary['existing_attendance_skipped']++;
+            return;
+        }
 
         if (
             $record?->is_manual

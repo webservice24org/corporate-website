@@ -1,0 +1,30 @@
+.corporate-rich-content {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.8;
+}
+.corporate-rich-content :where(p, ul, ol, blockquote, pre, figure, table) {
+    margin: .75em 0;
+}
+.corporate-rich-content :where(h1,h2,h3,h4,h5,h6) {
+    font-weight: 700;
+    line-height: 1.35;
+    margin: 1.1em 0 .5em;
+    letter-spacing: -.01em;
+}
+.corporate-rich-content h1 { font-size: 1.8em; }
+.corporate-rich-content h2 { font-size: 1.5em; }
+.corporate-rich-content h3 { font-size: 1.25em; }
+.corporate-rich-content ul { list-style: disc; padding-inline-start: 1.6em; }
+.corporate-rich-content ol { list-style: decimal; padding-inline-start: 1.6em; }
+.corporate-rich-content li { margin: .2em 0; }
+.corporate-rich-content a { color: #047857; text-decoration: underline; }
+.corporate-rich-content blockquote { border-inline-start: 3px solid #94a3b8; padding-inline-start: 1em; }
+.corporate-rich-content :where(img, video, iframe) { max-width: 100%; border-radius: 8px; }
+.corporate-rich-content img { height: auto; }
+.corporate-rich-content iframe { width: min(100%, 800px); aspect-ratio: 16 / 9; height: auto; }
+.corporate-rich-content pre { white-space: pre-wrap; overflow-x: auto; background: #f1f5f9; color: #0f172a; padding: .8em; border-radius: 6px; }
+.corporate-rich-content table { display: block; overflow-x: auto; border-collapse: collapse; max-width: 100%; }
+.corporate-rich-content :where(td,th) { border: 1px solid #cbd5e1; padding: .5em .7em; text-align: start; }
+.corporate-rich-content th { font-weight: 600; background: #f1f5f9; color: #0f172a; }
+.corporate-rich-content hr { margin: 1.2em 0; border-color: #cbd5e1; }

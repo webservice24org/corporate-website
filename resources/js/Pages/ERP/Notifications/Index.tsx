@@ -15,6 +15,7 @@ import {
     useEffect,
 } from "react";
 
+import AdminLayout from "@/Layouts/admin-layout";
 import ERPLayout from "@/Layouts/erp-layout";
 
 import type {
@@ -33,6 +34,7 @@ type PaginationLink = {
 };
 
 type Props = {
+    panel?: "cms" | "erp";
     notifications: {
         data:
             ErpNotification[];
@@ -105,8 +107,9 @@ function timeAgo(
 }
 
 export default function Index({
-    notifications,
+    notifications, panel,
 }: Props) {
+    const Layout = panel === "cms" ? AdminLayout : ERPLayout;
     /*
      * Full notification page also
      * refreshes every 60 seconds.
@@ -229,7 +232,7 @@ export default function Index({
         );
 
     return (
-        <ERPLayout>
+        <Layout>
             <Head title="Notifications" />
 
             <div className="mx-auto max-w-6xl space-y-6">
@@ -439,6 +442,6 @@ export default function Index({
                     )}
                 </div>
             </div>
-        </ERPLayout>
+        </Layout>
     );
 }

@@ -27,6 +27,7 @@ export interface LowStockRow {
     suggested_reorder_quantity: string;
     status: LowStockStatus;
     threshold_source: LowStockThresholdSource;
+    reorder_setting_id?: number | null;
 }
 
 export interface LowStockSummary {

@@ -28,6 +28,7 @@ export default function Authenticated({
                             </div>
 
                             <div className="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
+                                {user.has_employee_portal && <NavLink active={false} href="/employee/attendance">My attendance</NavLink>}
                                 <NavLink
                                     href={route('dashboard')}
                                     active={route().current('dashboard')}
@@ -154,6 +155,7 @@ export default function Authenticated({
                         </div>
 
                         <div className="mt-3 space-y-1">
+                            {user.has_employee_portal && <ResponsiveNavLink href="/employee/attendance">My attendance</ResponsiveNavLink>}
                             <ResponsiveNavLink href={route('profile.edit')}>
                                 Profile
                             </ResponsiveNavLink>

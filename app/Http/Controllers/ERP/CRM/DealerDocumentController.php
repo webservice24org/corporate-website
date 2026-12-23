@@ -93,7 +93,8 @@ class DealerDocumentController extends Controller
             $file,
             $request
         ) {
-            $type = $validated['document_type'];
+            Dealer::query()->lockForUpdate()->findOrFail($dealer->id);
+                $type = $validated['document_type'];
 
             $latestVersion = DealerDocument::query()
                 ->where('dealer_id', $dealer->id)

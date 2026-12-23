@@ -57,6 +57,7 @@ final class SalesInvoiceController extends Controller
 
     public function edit(Request $request, int $invoice): Response
     {
+        abort_unless($request->user()->hasRole('super-admin'), 403);
         return $this->form($request, $invoice);
     }
 
@@ -64,14 +65,15 @@ final class SalesInvoiceController extends Controller
     {
         $invoice = $this->invoices->save($this->actor($request), $request->all());
 
-        return redirect()->route('erp.sales.invoices.show', $invoice->getKey());
+        return redirect()->route('erp.sales.invoices.show', $invoice->getKey())->with('success', 'Invoice draft created. Notification status is recorded in Buyer approvals.');
     }
 
     public function update(Request $request, int $invoice): RedirectResponse
     {
+        abort_unless($request->user()->hasRole('super-admin'), 403);
         $this->invoices->save($this->actor($request), $request->all(), $invoice);
 
-        return redirect()->route('erp.sales.invoices.show', $invoice);
+        return redirect()->route('erp.sales.invoices.show', $invoice)->with('success', 'Invoice updated. Notification status is recorded in Buyer approvals.');
     }
 
     public function issue(Request $request, int $invoice): RedirectResponse
@@ -129,7 +131,7 @@ final class SalesInvoiceController extends Controller
                 $this->orders->find($actor, (int) $order->getKey());
                 $rows = $rows->merge([$order])->unique('id')->values();
                 $days = Customer::query()->withoutGlobalScope(SoftDeletingScope::class)->where('company_id', $companyId)->whereKey($order->getAttribute('customer_id'))->value('payment_terms_days');
-                $dueDate = now((string) $company->getAttribute('timezone'))->addDays(max(0, (int) $days))->toDateString();
+                $dueDate = now((string) $company->getAttribute('timezone'))->addDays($order->paymentMode() === 'cash_on_delivery' ? 0 : max(0, (int) $days))->toDateString();
             }
             $options = $rows->map(fn (SalesOrder $row): array => ['id' => $row->getKey(), 'number' => $row->getAttribute('number'), 'customer_name' => ($row->getAttribute('customer_snapshot') ?? [])['name'] ?? ''])->values()->all();
         }
@@ -147,7 +149,7 @@ final class SalesInvoiceController extends Controller
         }
 
         return Inertia::render('ERP/Sales/Invoices/Form', ['invoice' => $invoice === null ? null : $this->header($invoice), 'companies' => $companies, 'defaultCompanyId' => $companyId === null ? null : (int) $companyId, 'orders' => $options,
-            'sourceOrder' => $order === null ? null : ['id' => $order->getKey(), 'number' => $order->getAttribute('number'), 'customer_name' => ($order->getAttribute('customer_snapshot') ?? [])['name'] ?? ''],
+            'sourceOrder' => $order === null ? null : ['id' => $order->getKey(), 'number' => $order->getAttribute('number'), 'payment_mode' => $order->paymentMode(), 'customer_name' => ($order->getAttribute('customer_snapshot') ?? [])['name'] ?? ''],
             'sourceItems' => $sourceItems, 'savedItems' => $invoice === null ? [] : $this->items($invoice), 'today' => $today, 'defaultDueDate' => $dueDate, 'search' => $data['search'] ?? '']);
     }
 

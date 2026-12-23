@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/Components/ui/button";
 import FieldPanel from "@/PageBuilder/components/FieldPanel";
 
+import ProductPicker from "./ProductPicker";
 import ImageField from "./ImageField";
 
 import type {
@@ -56,6 +57,7 @@ type Props = {
 
 const panelLabels: Record<string, string> = {
     content: "Content",
+    cards: "Cards",
     background: "Background",
     typography: "Typography",
     alignment: "Alignment",
@@ -158,6 +160,12 @@ export default function SectionEditor({
                     </div>
                 </div>
             </div>
+
+            {Object.keys(errors).length > 0 && (
+                <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                    {Object.entries(errors).map(([key, message]) => <p key={key}>{message}</p>)}
+                </div>
+            )}
 
             {availableGroups.length > 0 && (
                 <div className="border-t pt-5">
@@ -337,6 +345,10 @@ function FieldRenderer({
         ) {
             return null;
         }
+    }
+
+    if (field.type === "product-source") {
+        return <ProductPicker value={value} onChange={onChange} />;
     }
 
     if (field.type === "icon") {

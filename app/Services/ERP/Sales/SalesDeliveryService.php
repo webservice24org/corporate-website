@@ -120,6 +120,9 @@ final class SalesDeliveryService
             }
             $terms = $order->getAttribute('terms_snapshot') ?? [];
             $terms['sales_delivery_source'] = ['id' => $order->getKey(), 'number' => $order->getAttribute('number')];
+            if ($order->paymentMode() === 'cash_on_delivery') {
+                $terms['sales_delivery_source']['payment_mode'] = 'cash_on_delivery';
+            }
             if ($warehouseId !== null) {
                 $warehouse = Warehouse::query()->where('company_id', $companyId)->findOrFail($warehouseId);
                 $terms['delivery_warehouse'] = $warehouse->only(['id', 'name', 'code', 'address']);
@@ -193,6 +196,10 @@ final class SalesDeliveryService
                 }
                 $terms = $delivery->getAttribute('terms_snapshot') ?? [];
                 $source = $terms['sales_delivery_source'] ?? [];
+                if (($order->paymentMode() === 'cash_on_delivery' || isset($source['payment_mode']))
+                    && ($source['payment_mode'] ?? null) !== $order->paymentMode()) {
+                    $this->fail('source', 'Delivery payment terms must match the confirmed order.');
+                }
                 if ((int) ($source['id'] ?? 0) !== (int) $order->getKey() || ($source['number'] ?? null) !== $order->getAttribute('number')) {
                     $this->fail('source', 'Delivery order trace is inconsistent.');
                 }

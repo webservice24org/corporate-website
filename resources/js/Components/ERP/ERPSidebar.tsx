@@ -38,6 +38,7 @@ import {
     RotateCwFadingClock,
     UserSearch,
     CalendarCheck,
+    Camera,
     CalendarDays,
     CalendarOff,
     FileSpreadsheet,
@@ -53,6 +54,7 @@ import {
 import { sidebarLinkIsActive, sidebarPath } from "@/lib/erp-sidebar-active";
 
 import { useAuthorization } from "@/hooks/useAuthorization";
+import type { PageProps } from "@/types";
 
 type SidebarProps = {
     mobileOpen?: boolean;
@@ -63,9 +65,9 @@ export default function ERPSidebar({
     mobileOpen = false,
     onMobileClose,
 }: SidebarProps) {
-    const { url: pageUrl, props } = usePage();
+    const { url: pageUrl, props } = usePage<PageProps>();
     const url = sidebarPath(pageUrl);
-    const { can } = useAuthorization();
+    const { can, isSuperAdmin } = useAuthorization();
 
     const user = props.auth?.user;
 
@@ -95,6 +97,7 @@ export default function ERPSidebar({
 
     // --- HRM ---
     const canViewHRM =
+        Boolean(user?.is_super_admin) ||
         can("erp.employees.view") ||
         can("erp.employee-shifts.view") ||
         can("erp.shifts.view") ||
@@ -109,6 +112,9 @@ export default function ERPSidebar({
 
     const hrmActive =
         url.startsWith("/erp/employees") ||
+        url.startsWith("/erp/attendance/self-evidence") ||
+        url.startsWith("/erp/attendance/self-monthly") ||
+        url.startsWith("/erp/attendance/operations") ||
         url.startsWith("/erp/attendance/shifts") ||
         url.startsWith("/erp/attendance/settings") ||
         url.startsWith("/erp/attendance/employee-shifts") ||
@@ -161,6 +167,7 @@ export default function ERPSidebar({
         can("erp.opportunities.view");
 
     const canViewDistributionSub =
+        isSuperAdmin ||
         can("erp.depots.view") ||
         can("erp.depot-applications.view") ||
         can("erp.dealers.view") ||
@@ -183,6 +190,8 @@ export default function ERPSidebar({
         url.startsWith("/erp/crm/opportunities");
 
     const distributionActive =
+        sidebarLinkIsActive(url, "/erp/partner-certificates") ||
+        sidebarLinkIsActive(url, "/erp/partner-agreements") ||
         url.startsWith("/erp/crm/depots") ||
         url.startsWith("/erp/crm/depot-applications") ||
         url.startsWith("/erp/crm/dealers") ||
@@ -447,6 +456,10 @@ export default function ERPSidebar({
                         </div>
                     )}
 
+                    {user?.has_employee_portal && (
+                        <SidebarLink href="/employee/attendance" label="My Attendance" icon={CalendarCheck} currentUrl={url} onClick={closeMobile} />
+                    )}
+
                     {/* HRM */}
                     {canViewHRM && (
                         <div className="space-y-1">
@@ -478,6 +491,16 @@ export default function ERPSidebar({
                                             href="/erp/employees"
                                             label="Employees"
                                             icon={UserRoundCog}
+                                            currentUrl={url}
+                                            onClick={closeMobile}
+                                        />
+                                    )}
+
+                                    {(user?.is_super_admin || can("erp.attendance-records.view")) && (
+                                        <SidebarLink
+                                            href="/erp/attendance/operations"
+                                            label="Attendance Operations"
+                                            icon={BarChart3}
                                             currentUrl={url}
                                             onClick={closeMobile}
                                         />
@@ -553,6 +576,24 @@ export default function ERPSidebar({
                                         />
                                     )}
 
+                                    {user?.is_super_admin && (
+                                        <SidebarLink
+                                            href="/erp/attendance/self-evidence"
+                                            label="Self Attendance & Daily Work"
+                                            icon={Camera}
+                                            currentUrl={url}
+                                            onClick={closeMobile}
+                                        />
+                                    )}
+                                    {user?.is_super_admin && (
+                                        <SidebarLink
+                                            href="/erp/attendance/self-monthly"
+                                            label="Monthly Reports & Cleanup"
+                                            icon={FileSpreadsheet}
+                                            currentUrl={url}
+                                            onClick={closeMobile}
+                                        />
+                                    )}
                                     {can("erp.attendance-raw-punches.view") && (
                                         <SidebarLink
                                             href="/erp/attendance/raw-punches"
@@ -913,6 +954,24 @@ export default function ERPSidebar({
                                                                 onClick={closeMobile}
                                                             />
                                                         )}
+                                                        {isSuperAdmin && (
+                                                            <SidebarLink
+                                                                href="/erp/partner-certificates"
+                                                                label="Partner Certificates"
+                                                                icon={BadgeCheck}
+                                                                currentUrl={url}
+                                                                onClick={closeMobile}
+                                                            />
+                                                        )}
+                                                        {isSuperAdmin && (
+                                                            <SidebarLink
+                                                                href="/erp/partner-agreements"
+                                                                label="Partner Agreements"
+                                                                icon={FileText}
+                                                                currentUrl={url}
+                                                                onClick={closeMobile}
+                                                            />
+                                                        )}
 
                                                     </div>
                                                 )}
@@ -1120,6 +1179,9 @@ export default function ERPSidebar({
                                     )}
                                     {can("erp.sales-orders.view") && (
                                         <SidebarLink href="/erp/sales/orders" label="Sales Orders" icon={ClipboardCheck} currentUrl={url} onClick={closeMobile} />
+                                    )}
+                                    {can("erp.sales-orders.view") && (
+                                        <SidebarLink href="/erp/sales/website-orders" label="Website Orders" icon={ClipboardCheck} currentUrl={url} onClick={closeMobile} />
                                     )}
                                     {can("erp.sales-quotations.view") && (
                                         <SidebarLink href="/erp/sales/quotations" label="Quotations" icon={FileText} currentUrl={url} onClick={closeMobile} />

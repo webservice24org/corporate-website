@@ -138,6 +138,8 @@ class OpeningStockController extends Controller
             $perPage = 15;
         }
 
+        \App\Services\Inventory\InventoryCleanup::listing($query, 'opening', (string) $request->input('cleanup_view', 'all'));
+
         return Inertia::render(
             'ERP/Inventory/OpeningStocks/Index',
             [
@@ -273,6 +275,8 @@ class OpeningStockController extends Controller
             'items.variant:id,product_id,name,sku',
         ]);
 
+        $openingStock->setAttribute('cleanup_archived', \App\Services\Inventory\InventoryCleanup::archived($openingStock, 'opening'));
+
         return Inertia::render(
             'ERP/Inventory/OpeningStocks/Show',
             [
@@ -374,48 +378,12 @@ class OpeningStockController extends Controller
             );
     }
 
-    public function destroy(
-        OpeningStock $openingStock
-    ): RedirectResponse {
-        /*
-         * Quick state check.
-         */
-        $this->ensureDraft(
-            $openingStock
-        );
-
-        DB::transaction(
-            function () use ($openingStock) {
-                /*
-                 * Lock before deleting so a future
-                 * posting request cannot race with delete.
-                 */
-                $locked = OpeningStock::query()
-                    ->lockForUpdate()
-                    ->findOrFail(
-                        $openingStock->id
-                    );
-
-                $this->ensureDraft(
-                    $locked
-                );
-
-                /*
-                 * opening_stock_items are removed by
-                 * cascadeOnDelete() from the migration.
-                 */
-                $locked->delete();
-            }
-        );
-
-        return redirect()
-            ->route(
-                'erp.inventory.opening-stocks.index'
-            )
-            ->with(
-                'success',
-                'Opening stock draft deleted successfully.'
-            );
+    public function destroy(Request $request, OpeningStock $openingStock): RedirectResponse
+    {
+        \App\Services\Inventory\InventoryCleanup::authorize($request->user(), 'opening');
+        $data = $request->validate(['reason' => 'required|string|min:3|max:1000']);
+        app(\App\Services\Inventory\InventoryCleanup::class)->perform($request->user(), 'opening', (int) $openingStock->id, 'delete', $data['reason']);
+        return redirect()->route('erp.inventory.opening-stocks.index')->with('success', 'Draft deleted and audited.');
     }
 
     /**
@@ -700,11 +668,16 @@ class OpeningStockController extends Controller
                 $lastSequence + 1;
         }
 
-        return sprintf(
-            'OS-%d-%06d',
-            $year,
-            $nextSequence
+        // A removed draft number remains reserved in its cleanup audit record.
+        do {
+            $candidate = sprintf('OS-%d-%06d', $year, $nextSequence++);
+        } while (
+            DB::table('inventory_cleanup_events')->where('target_type', 'opening')
+                ->whereIn('operation', ['delete', 'delete_test'])->where('document_number', $candidate)->exists()
+            || OpeningStock::query()->where('document_number', $candidate)->exists()
         );
+
+        return $candidate;
     }
 
     /**

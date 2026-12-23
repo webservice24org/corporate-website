@@ -138,6 +138,9 @@ Route::prefix('erp/')->name('erp.')->middleware(['auth'])->group(function () {
 
     Route::get('employees', [EmployeeController::class, 'index'])->middleware('can:erp.employees.view')->name('employees.index');
     Route::get('employees/create', [EmployeeController::class, 'create'])->middleware('can:erp.employees.create')->name('employees.create');
+    // Employee self attendance phase 1: authorized selected-user profile lookup.
+    Route::get('employees/login-users/{user}/profile', [\App\Http\Controllers\ERP\HRM\EmployeeUserProfileController::class, 'forCreate'])->middleware(['can:erp.employees.create', 'throttle:60,1'])->whereNumber('user')->name('employees.login-user-profile.create');
+    Route::get('employees/{employee}/login-users/{user}/profile', [\App\Http\Controllers\ERP\HRM\EmployeeUserProfileController::class, 'forEdit'])->middleware(['can:erp.employees.edit', 'throttle:60,1'])->whereNumber(['employee', 'user'])->name('employees.login-user-profile.edit');
     Route::post('employees', [EmployeeController::class, 'store'])->middleware('can:erp.employees.create')->name('employees.store');
     Route::get('employees/{employee}', [EmployeeController::class, 'show'])->middleware('can:erp.employees.view')->name('employees.show');
     Route::get('employees/{employee}/edit', [EmployeeController::class, 'edit'])->middleware('can:erp.employees.edit')->name('employees.edit');
@@ -549,6 +552,9 @@ Route::prefix('erp/')->name('erp.')->middleware(['auth'])->group(function () {
     Route::get('inventory/warehouses/{warehouse}/edit', [WarehouseController::class, 'edit'])->middleware('can:erp.warehouses.edit')->name('inventory.warehouses.edit');
     Route::put('inventory/warehouses/{warehouse}', [WarehouseController::class, 'update'])->middleware('can:erp.warehouses.edit')->name('inventory.warehouses.update');
     Route::delete('inventory/warehouses/{warehouse}', [WarehouseController::class, 'destroy'])->middleware('can:erp.warehouses.delete')->name('inventory.warehouses.destroy');
+
+    Route::get('inventory/cleanup-history', [\App\Http\Controllers\ERP\Inventory\InventoryCleanupController::class, 'history'])->name('inventory.cleanup.history');
+    Route::post('inventory/cleanup/{type}/{id}', [\App\Http\Controllers\ERP\Inventory\InventoryCleanupController::class, 'perform'])->whereNumber('id')->name('inventory.cleanup.perform');
 
     Route::get('inventory/stock', [InventoryStockController::class, 'index'])->middleware('can:erp.inventory-stock.view')->name('inventory.stock.index');
     Route::get('inventory/stock-movements', [StockMovementController::class, 'index'])->middleware('can:erp.stock-movements.view')->name('inventory.stock-movements.index');

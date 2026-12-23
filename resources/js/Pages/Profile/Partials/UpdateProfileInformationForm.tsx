@@ -16,10 +16,12 @@ export default function UpdateProfileInformation({
     mustVerifyEmail,
     status,
     className = '',
+    panel,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
     className?: string;
+    panel?: string | null;
 }) {
     const user = usePage<PageProps>().props.auth.user!;
 
@@ -38,7 +40,7 @@ export default function UpdateProfileInformation({
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
 
-        patch(route('profile.update'));
+        patch(route('profile.update', panel ? {panel} : {}));
     };
 
     return (

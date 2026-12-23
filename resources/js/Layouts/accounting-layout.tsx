@@ -1,5 +1,6 @@
+import TopbarProfile from "@/Components/Shared/TopbarProfile";
 import { Link, usePage } from '@inertiajs/react';
-import { Menu, User } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { useState, type PropsWithChildren } from 'react';
 import FlashMessages from '@/Components/FlashMessages';
 import AccountingSidebar from '@/Components/ERP/AccountingSidebar';
@@ -25,8 +26,7 @@ export default function AccountingLayout({ children }: PropsWithChildren) {
                             <Link href="/erp/dashboard" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">ERP</Link>
                             <Link href="/admin/dashboard" className="hidden rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 md:inline-flex">CMS Admin</Link>
                             <NotificationBell />
-                            <div className="hidden text-right sm:block"><p className="text-sm font-semibold">{user?.name ?? 'User'}</p><p className="text-xs text-slate-500">{user?.email ?? ''}</p></div>
-                            <Link href="/profile" aria-label="Profile" className="flex size-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"><User className="size-4" /></Link>
+                            <TopbarProfile user={user} panel="accounting" />
                         </div>
                     </header>
                     <main className="p-4 sm:p-6 lg:p-8">{children}</main>

@@ -32,6 +32,7 @@ use App\Http\Controllers\ContactMessageController;
 use App\Http\Controllers\Frontend\DealerRegistrationController;
 use App\Http\Controllers\Frontend\DepotRegistrationController;
 use App\Http\Controllers\Frontend\HomeController;
+use App\Http\Controllers\Frontend\ProductDetailsController;
 use App\Http\Controllers\Frontend\PageController as FrontendPageController;
 use App\Http\Controllers\NewsletterSubscriberController;
 use App\Http\Controllers\ProfileController;
@@ -76,6 +77,8 @@ Route::post(
 */
 
 require __DIR__.'/auth.php';
+require __DIR__.'/website-orders.php';
+require __DIR__.'/buyer-portal.php';
 
 /*
 |--------------------------------------------------------------------------
@@ -396,6 +399,10 @@ Route::prefix('admin/')
         |--------------------------------------------------------------------------
         */
 
+        Route::post('page-builder/products', [PageBuilderController::class, 'productOptions'])
+            ->middleware(['can:page-builder.edit', 'can:erp.products.view'])
+            ->name('page-builder.products');
+
         Route::post(
             'page-builder/upload-image',
             [PageBuilderController::class, 'uploadImage']
@@ -655,6 +662,11 @@ Route::post(
     'frontend.depot-registration.store'
 );
 
+// Keep the CMS single-slug route last. A section identifies the public selection and its field settings.
+Route::get('/products/{section}/{product}/{slug?}', [ProductDetailsController::class, 'show'])
+    ->where(['section' => '[1-9][0-9]{0,17}', 'product' => '[1-9][0-9]{0,17}', 'slug' => '[a-z0-9-]+'])
+    ->name('frontend.products.show');
+
 Route::get('/dealer-registration', [DealerRegistrationController::class, 'create'])
     ->name('frontend.dealer-registration.create');
 
@@ -691,6 +703,7 @@ require __DIR__.'/approval-workflows.php';
 require __DIR__.'/leave-attachments.php';
 require __DIR__.'/approval-leave-pilot.php';
 require __DIR__.'/leave-cancellations.php';
+require __DIR__.'/employee-attendance.php';
 /*
 |--------------------------------------------------------------------------
 | Dynamic Frontend Pages
@@ -700,6 +713,8 @@ require __DIR__.'/leave-cancellations.php';
 | Keep this route LAST.
 |
 */
+
+require __DIR__.'/cms-content.php';
 
 Route::get(
     '/{slug}',

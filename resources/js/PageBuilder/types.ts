@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 export type SectionFieldPanel =
     | "content"
     | "background"
+    | "cards"
     | "typography"
     | "alignment"
     | "spacing"
@@ -29,8 +30,12 @@ export type SectionType =
     | "values"
     | "footer"
     | "floating-contact"
+    | "products"
     | "team"
-    | "map";
+    | "map"
+    | "blogs"
+    | "events"
+    | "certificates";
 
 export type SectionSettings = Record<string, unknown>;
 
@@ -60,7 +65,7 @@ export type SectionField =
       })
 
     | (BaseSectionField & {
-            type: "icon";
+            type: "icon" | "product-source";
         })
         
     | (BaseSectionField & {
@@ -94,6 +99,7 @@ export type SectionDesign = {
     component: ComponentType<{
         settings: SectionSettings;
         preview?: boolean;
+        libraryPreview?: boolean;
     }>;
 
     defaultSettings: SectionSettings;

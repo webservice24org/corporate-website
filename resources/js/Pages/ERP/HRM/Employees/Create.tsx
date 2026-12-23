@@ -95,6 +95,7 @@ export default function Create({
         designation_id: "",
 
         employee_number: "",
+        self_attendance_enabled: false,
 
         first_name: "",
         middle_name: "",

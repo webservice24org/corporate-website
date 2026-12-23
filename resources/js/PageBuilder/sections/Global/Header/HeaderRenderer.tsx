@@ -1,3 +1,4 @@
+import { usePage } from "@inertiajs/react";
 import {
     ChevronDown,
     Menu,
@@ -68,6 +69,15 @@ export default function HeaderRenderer({
         setMobileOpen,
     ] = useState(false);
 
+    const page = usePage();
+    const signedIn = Boolean((page.props.auth as {user?: unknown} | undefined)?.user);
+    const basketCount = Number(page.props.basketCount ?? 0);
+    const mobileEnabled = Boolean(settings.mobile_menu_enabled ?? true);
+    const mobileStyle = { backgroundColor: String(settings.mobile_menu_background ?? "#ffffff"), color: String(settings.mobile_menu_text ?? "#334155") };
+    const commerce = <>
+        {Boolean(settings.show_login ?? true) && <a href={preview ? undefined : signedIn ? "/account/orders" : "/login"} aria-label={signedIn ? "My orders" : "Login"} className="p-1"><User className="size-5" /></a>}
+        {Boolean(settings.show_basket ?? true) && <a href={preview ? undefined : "/basket"} aria-label={`Basket (${basketCount})`} className="relative p-1"><ShoppingCart className="size-5"/><span className="absolute -right-2 -top-2 rounded-full bg-blue-600 px-1 text-xs text-white">{basketCount}</span></a>}
+    </>;
     const menuItems =
         (settings.menu_items as
             | MenuItem[]
@@ -185,7 +195,7 @@ export default function HeaderRenderer({
             {...linkProps(
                 brandUrl,
             )}
-            className="flex shrink-0 items-center gap-3"
+            className="flex min-w-0 items-center gap-2"
         >
             {logoType ===
                 "image" &&
@@ -208,7 +218,7 @@ export default function HeaderRenderer({
             )}
 
             <div>
-                <div className="font-black leading-none">
+                <div className="break-words font-black leading-none">
                     {brandName}
                 </div>
 
@@ -337,7 +347,7 @@ export default function HeaderRenderer({
                     </div>
                 )}
 
-                <div className="mx-auto flex max-w-7xl items-center justify-between gap-8 px-6 py-4">
+                <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-4 lg:gap-8 lg:px-6">
                     {brand}
 
                     {desktopMenu}
@@ -353,14 +363,14 @@ export default function HeaderRenderer({
                             phoneNumber,
                             accentColor,
                             mobileOpen,
-                            setMobileOpen,
+                            setMobileOpen, commerce, mobileEnabled,
                         }}
                     />
                 </div>
 
                 <MobileMenu
                     {...{
-                        menuItems,
+                        menuItems, mobileStyle, mobileEnabled,
                         mobileOpen,
                         preview,
                         accentColor,
@@ -401,14 +411,14 @@ export default function HeaderRenderer({
                             phoneNumber,
                             accentColor,
                             mobileOpen,
-                            setMobileOpen,
+                            setMobileOpen, commerce, mobileEnabled,
                         }}
                     />
                 </div>
 
                 <MobileMenu
                     {...{
-                        menuItems,
+                        menuItems, mobileStyle, mobileEnabled,
                         mobileOpen,
                         preview,
                         accentColor,
@@ -439,7 +449,7 @@ export default function HeaderRenderer({
                         : ""
                 }`}
             >
-                <div className="mx-auto flex max-w-7xl items-center gap-6 px-6 py-4">
+                <div className="mx-auto flex max-w-7xl items-center gap-3 px-3 py-4 lg:gap-6 lg:px-6">
                     {brand}
 
                     <div className="hidden flex-1 sm:block">
@@ -458,12 +468,13 @@ export default function HeaderRenderer({
                     </div>
 
                     <div className="flex items-center gap-5">
-                        <User className="size-5" />
-
-                        <ShoppingCart className="size-5" />
+                        {commerce}
 
                         <button
                             type="button"
+                            hidden={!mobileEnabled}
+                            aria-expanded={mobileOpen}
+                            aria-label="Toggle mobile menu"
                             className="lg:hidden"
                             onClick={() =>
                                 setMobileOpen(
@@ -507,6 +518,7 @@ export default function HeaderRenderer({
                         )}
                     </div>
                 </div>
+                <MobileMenu {...{menuItems, mobileOpen, preview, accentColor, mobileStyle, mobileEnabled}} />
             </header>
         );
     }
@@ -548,14 +560,14 @@ export default function HeaderRenderer({
                             phoneNumber,
                             accentColor,
                             mobileOpen,
-                            setMobileOpen,
+                            setMobileOpen, commerce, mobileEnabled,
                         }}
                     />
                 </div>
 
                 <MobileMenu
                     {...{
-                        menuItems,
+                        menuItems, mobileStyle, mobileEnabled,
                         mobileOpen,
                         preview,
                         accentColor,
@@ -630,7 +642,7 @@ export default function HeaderRenderer({
                 </div>
             )}
 
-            <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-6 py-4">
+            <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-4 lg:gap-6 lg:px-6">
                 {brand}
 
                 {desktopMenu}
@@ -646,14 +658,14 @@ export default function HeaderRenderer({
                         phoneNumber,
                         accentColor,
                         mobileOpen,
-                        setMobileOpen,
+                        setMobileOpen, commerce, mobileEnabled,
                     }}
                 />
             </div>
 
             <MobileMenu
                 {...{
-                    menuItems,
+                    menuItems, mobileStyle, mobileEnabled,
                     mobileOpen,
                     preview,
                     accentColor,
@@ -860,10 +872,11 @@ function HeaderActions({
     phoneNumber,
     accentColor,
     mobileOpen,
-    setMobileOpen,
+    setMobileOpen, commerce, mobileEnabled,
 }: any) {
     return (
         <div className="flex items-center gap-3">
+            {commerce}
             {showPhone && (
                 <a
                     href={
@@ -914,6 +927,9 @@ function HeaderActions({
 
             <button
                 type="button"
+                hidden={!mobileEnabled}
+                aria-label="Toggle mobile menu"
+                aria-expanded={mobileOpen}
                 className="rounded-lg p-2 lg:hidden"
                 onClick={() =>
                     setMobileOpen(
@@ -936,14 +952,15 @@ function MobileMenu({
     mobileOpen,
     preview,
     accentColor,
-    dark = false,
+    dark = false, mobileStyle, mobileEnabled = true,
 }: any) {
-    if (!mobileOpen) {
+    if (!mobileOpen || !mobileEnabled) {
         return null;
     }
 
     return (
         <div
+            style={mobileStyle}
             className={`border-t px-5 py-4 lg:hidden ${
                 dark
                     ? "border-white/10 bg-slate-950 text-white"

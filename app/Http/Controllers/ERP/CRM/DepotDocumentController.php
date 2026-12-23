@@ -100,6 +100,7 @@ class DepotDocumentController extends Controller
                 $file,
                 $request
             ) {
+                Depot::query()->lockForUpdate()->findOrFail($depot->id);
                 $type =
                     $validated[
                         'document_type'

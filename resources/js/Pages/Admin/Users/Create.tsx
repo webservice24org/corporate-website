@@ -24,12 +24,17 @@ type Role = {
     name: string;
 };
 
+type Partner = { id: number; type: string; name: string; email: string | null; phone: string | null; address: string | null; company_id: number };
+type CreateData = UserFormData & { account_type: string; partner_id: string };
+
 type Props = {
+    canCreatePartner: boolean;
+    partners: Partner[];
     roles: Role[];
 };
 
 export default function Create({
-    roles,
+    roles, canCreatePartner, partners,
 }: Props) {
     const {
         data,
@@ -37,7 +42,9 @@ export default function Create({
         post,
         processing,
         errors,
-    } = useForm<UserFormData>({
+    } = useForm<CreateData>({
+        account_type: "standard",
+        partner_id: "",
         name: "",
         email: "",
 
@@ -123,6 +130,21 @@ export default function Create({
                     </div>
                 </div>
 
+                {canCreatePartner && <div className="rounded-xl border bg-background p-5 space-y-4">
+                    <h2 className="font-semibold">Account type</h2>
+                    <select className="w-full rounded-md border bg-background p-2" value={data.account_type} onChange={e => setData({...data, account_type: e.target.value, partner_id: "", roles: []})}>
+                        <option value="standard">Standard user</option><option value="depot">Approved Depot</option><option value="dealer">Approved Dealer</option>
+                    </select>
+                    {data.account_type !== "standard" && <>
+                        <label className="block text-sm font-medium">Select approved business</label>
+                        <select className="w-full rounded-md border bg-background p-2" value={data.partner_id} onChange={e => {
+                            const partner = partners.find(p => p.type === data.account_type && String(p.id) === e.target.value);
+                            setData({...data, partner_id: e.target.value, name: partner?.name ?? "", email: partner?.email ?? "", phone: partner?.phone ?? "", address: partner?.address ?? "", roles: []});
+                        }}><option value="">Select business</option>{partners.filter(p => p.type === data.account_type).map(p => <option key={p.id} value={p.id}>{p.name} — #{p.id} (Company #{p.company_id})</option>)}</select>
+                        <p className="text-sm text-muted-foreground">The buyer role and business link are assigned automatically. Businesses with an assigned user are excluded.</p>
+                        {errors.partner_id && <p className="text-sm text-red-600">{errors.partner_id}</p>}
+                    </>}
+                </div>}
                 <UserForm
                     data={
                         data
@@ -134,7 +156,7 @@ export default function Create({
                         errors
                     }
                     roles={
-                        roles
+                        data.account_type === "standard" ? roles : []
                     }
                 />
             </div>

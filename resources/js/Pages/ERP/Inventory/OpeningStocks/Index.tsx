@@ -1,9 +1,9 @@
+import { CleanupAction, ArchiveFilter } from '@/Components/ERP/Inventory/CleanupAction';
 import { Head, Link, router } from '@inertiajs/react';
-import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, Pencil, Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import ERPLayout from '@/Layouts/erp-layout';
 import { useAuthorization } from '@/hooks/useAuthorization';
-import DeleteConfirmDialog from '@/Components/Common/DeleteConfirmDialog';
 import { base, button, panel, date, number, Status, type Company, type Warehouse, type OpeningStock } from './shared';
 
 type Filters = { search: string; company_id: string | number; warehouse_id: string | number; status: string; date_from: string; date_to: string; per_page: number };
@@ -15,8 +15,6 @@ const input = 'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 te
 export default function Index({ openingStocks, filters, companies, warehouses, statuses }: Props) {
     const { can } = useAuthorization();
     const [values, setValues] = useState(filters);
-    const [selected, setSelected] = useState<OpeningStock | null>(null);
-    const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     useEffect(() => { setValues(filters); }, [filters]);
     const availableWarehouses = warehouses.filter(w => !values.company_id || String(w.company_id) === String(values.company_id));
@@ -29,22 +27,12 @@ export default function Index({ openingStocks, filters, companies, warehouses, s
         setErrors({});
         router.get(base, { ...values, search: values.search.trim() }, { preserveState: true, preserveScroll: true, replace: true });
     }
-    function remove() {
-        if (!selected || processing) return;
-        setProcessing(true); setErrors({});
-        router.delete(`${base}/${selected.id}`, {
-            preserveScroll: true,
-            onSuccess: () => setSelected(null),
-            onError: setErrors,
-            onFinish: () => setProcessing(false),
-        });
-    }
     const actions = (stock: OpeningStock) => <div className="flex flex-wrap justify-end gap-2">
         {can('erp.opening-stocks.view') && <Link className={button} href={`${base}/${stock.id}`} aria-label={`View ${stock.document_number}`} title="View"><Eye size={16} /></Link>}
         {stock.status === 'draft' && can('erp.opening-stocks.edit') && <Link className={button} href={`${base}/${stock.id}/edit`} aria-label={`Edit ${stock.document_number}`} title="Edit"><Pencil size={16} /></Link>}
-        {stock.status === 'draft' && can('erp.opening-stocks.delete') && <button className={`${button} text-red-600`} onClick={() => { setSelected(stock); setErrors({}); }} aria-label={`Delete ${stock.document_number}`} title="Delete"><Trash2 size={16} /></button>}
+        <CleanupAction type="opening" id={stock.id} operation={stock.status === 'draft' ? 'delete' : stock.cleanup_archived ? 'restore' : 'archive'} archived={!!stock.cleanup_archived} />
     </div>;
-    return <ERPLayout><Head title="Opening Stocks" /><div className="min-w-0 space-y-6">
+    return <ERPLayout><Head title="Opening Stocks" /><ArchiveFilter /><div className="min-w-0 space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold">Opening Stocks</h1><p className="text-sm text-neutral-500">Manage opening inventory drafts and posted documents.</p></div>
             {can('erp.opening-stocks.create') && <Link className={button} href={`${base}/create`}><Plus size={16} />Create Opening Stock</Link>}
         </header>
@@ -67,6 +55,6 @@ export default function Index({ openingStocks, filters, companies, warehouses, s
             const label = link.label.replace(/&laquo;/g, '«').replace(/&raquo;/g, '»');
             return link.url ? <Link key={i} href={link.url} preserveScroll className={`${button} ${link.active ? 'font-bold ring-2 ring-blue-500' : ''}`} aria-current={link.active ? 'page' : undefined}>{label}</Link> : <span key={i} aria-disabled="true" className={`${button} opacity-50`}>{label}</span>;
         })}</nav></footer>
-        <DeleteConfirmDialog open={selected !== null} onOpenChange={open => { if (!open && !processing) setSelected(null); }} onConfirm={remove} itemName={selected?.document_number} processing={processing} title="Delete opening stock draft?" />
+
     </div></ERPLayout>;
 }

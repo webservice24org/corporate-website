@@ -63,6 +63,8 @@ final class SalesInvoiceManagementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['sms-bd.enabled' => false]);
+        \Illuminate\Support\Facades\Http::fake();
         $this->seed(SalesPermissionSeeder::class);
         $this->company = Company::query()->create(['name' => 'Delivery company', 'code' => 'DEL-A', 'timezone' => 'Asia/Dhaka', 'status' => 'active', 'currency_code' => 'BDT']);
         $this->customer = Customer::query()->create(['company_id' => $this->company->getKey(), 'name' => 'Delivery customer', 'phone' => '01700000000', 'credit_limit' => '100000.00', 'is_active' => true]);
@@ -168,7 +170,7 @@ final class SalesInvoiceManagementTest extends TestCase
      */
     private function invoicePayload(SalesOrder $order, array $items): array
     {
-        return ['company_id' => $this->company->getKey(), 'sales_order_id' => $order->getKey(), 'document_date' => now('Asia/Dhaka')->toDateString(), 'due_date' => now('Asia/Dhaka')->addDays(14)->toDateString(), 'notes' => 'Invoice terms', 'items' => $items];
+        return ['company_id' => $this->company->getKey(), 'sales_order_id' => $order->getKey(), 'document_date' => now('Asia/Dhaka')->toDateString(), 'due_date' => now('Asia/Dhaka')->addDays(14)->toDateString(), 'notes' => 'Invoice terms', 'change_note' => 'Updated invoice quantities', 'items' => $items];
     }
 
     private function bill(SalesOrder $order, SalesDelivery $delivery, string $quantity = '6'): SalesInvoice
@@ -515,6 +517,32 @@ final class SalesInvoiceManagementTest extends TestCase
         $this->assertFalse(app(SalesInvoiceBalanceService::class)->snapshot($invoice)['overdue']);
     }
 
+    public function test_cod_fulfillment_and_immediate_invoice_remain_unpaid_until_cash_is_allocated(): void
+    {
+        $this->customer->update(['credit_limit' => '0.00', 'payment_terms_days' => 30]);
+        $orders = app(SalesOrderService::class);
+        $order = $this->order(null, false);
+        $order = $orders->transition($this->creator, $order->id, 'submit', $order->revision);
+        $order = $orders->transition($this->approver, $order->id, 'approve', $order->revision);
+        $order = $orders->transition($this->creator, $order->id, 'confirm', $order->revision, null, 'cash_on_delivery');
+        $delivery = $this->fulfillment($order);
+        $this->assertSame('cash_on_delivery', $delivery->terms_snapshot['sales_delivery_source']['payment_mode']);
+        $item = SalesDeliveryItem::query()->where('sales_delivery_id', $delivery->id)->firstOrFail();
+        $payload = $this->invoicePayload($order, [['sales_delivery_item_id' => $item->id, 'quantity' => '6']]);
+        $service = app(SalesInvoiceService::class);
+        $this->invalid(fn () => $service->save($this->creator, $payload));
+        $this->assertDatabaseCount('sales_invoices', 0);
+        $invoice = $service->save($this->creator, [...$payload, 'due_date' => $payload['document_date']]);
+        $this->assertSame('cash_on_delivery', $invoice->terms_snapshot['sales_invoice_source']['payment_mode']);
+        $issued = $this->issueInvoice($invoice);
+        $balance = app(SalesInvoiceBalanceService::class)->snapshot($issued);
+        $this->assertSame('60.00', $balance['outstanding']);
+        $this->assertSame('0.00', $balance['paid']);
+        $this->assertDatabaseCount('customer_receipts', 0);
+        $this->allocation($issued, '60.00');
+        $this->assertSame('paid', app(SalesInvoiceBalanceService::class)->snapshot($issued)['payment_status']);
+    }
+
     public function test_partial_and_full_receipts_are_derived_without_changing_issued_status(): void
     {
         $invoice = $this->issuedInvoice();
@@ -686,9 +714,39 @@ final class SalesInvoiceManagementTest extends TestCase
         $payload = $this->invoicePayload($order, [['sales_delivery_item_id' => $source->getKey(), 'quantity' => '2']]);
         $this->actingAs($this->creator)->post('/erp/sales/invoices', $payload)->assertRedirect();
         $invoice = SalesInvoice::query()->firstOrFail();
+        $this->put('/erp/sales/invoices/'.$invoice->getKey(), [...$payload, 'revision' => 1, 'change_note' => ''])->assertSessionHasErrors('change_note');
         $this->put('/erp/sales/invoices/'.$invoice->getKey(), [...$payload, 'revision' => 1])->assertRedirect('/erp/sales/invoices/'.$invoice->getKey());
         $this->post('/erp/sales/invoices/'.$invoice->getKey().'/issue', ['revision' => 2, 'idempotency_key' => (string) Str::uuid()])->assertRedirect('/erp/sales/invoices/'.$invoice->getKey());
+        $this->assertDatabaseCount('invoice_change_notices', 3);
+        $this->assertDatabaseHas('invoice_change_notices', ['invoice_id'=>$invoice->getKey(), 'phone'=>'01700000000']);
         $this->get('/erp/sales/receivables?customer_id='.$this->customer->getKey())->assertOk();
+    }
+
+    public function test_website_invoice_notices_use_website_contact_and_issue_retry_is_not_duplicated(): void
+    {
+        $order = $this->order();
+        $buyer = User::factory()->create(['email'=>'webbuyer@example.test']);
+        $website = \App\Models\WebsiteOrder::create([
+            'reference'=>'WEB-NOTICE-TEST', 'submission_id'=>(string)Str::uuid(),
+            'user_id'=>$buyer->id, 'company_id'=>$this->company->id,
+            'buyer_type'=>'general-customer', 'buyer_name'=>'Website buyer', 'buyer_email'=>$buyer->email,
+            'section_id'=>1, 'product_id'=>$this->product->id, 'unit_id'=>$this->unit->id,
+            'product_name'=>'Physical', 'unit_name'=>'Piece', 'quantity'=>'6',
+            'currency_code'=>'BDT', 'unit_price'=>'10.00', 'subtotal'=>'60.00', 'price_visible'=>true,
+            'recipient'=>'Website buyer', 'phone'=>'01800000000',
+            'division_id'=>1, 'division_name'=>'Division', 'district_id'=>1, 'district_name'=>'District',
+            'upazila_id'=>1, 'upazila_name'=>'Upazila', 'address'=>'Buyer address',
+            'status'=>'quotation', 'sales_quotation_id'=>$order->sales_quotation_id,
+        ]);
+        $delivery=$this->fulfillment($order);
+        $invoice=$this->bill($order,$delivery,'2');
+        $key=(string)Str::uuid();
+        $issued=$this->issueInvoice($invoice,$key);
+        app(SalesInvoiceService::class)->issue($this->creator,(int)$issued->id,(int)$invoice->revision,$key);
+        $this->assertDatabaseCount('invoice_change_notices',2);
+        $this->assertDatabaseHas('invoice_change_notices',[
+            'invoice_id'=>$issued->id,'email'=>$website->buyer_email,'phone'=>$website->phone,
+        ]);
     }
 
     public function test_invalid_quantities_and_dates_do_not_allocate_invoice_numbers(): void

@@ -8,7 +8,7 @@ use InvalidArgumentException;
 
 final class BusinessMessageTemplates
 {
-    public const EVENTS = ['depot.submitted', 'depot.approved', 'dealer.submitted', 'dealer.approved', 'employee.created'];
+    public const EVENTS = ['depot.submitted', 'depot.approved', 'dealer.submitted', 'dealer.approved', 'employee.created', 'attendance.checkin_reminder', 'attendance.missing_checkout', 'attendance.reviewed'];
 
     public const TOKENS = ['name', 'business_name', 'reference', 'status', 'company_name', 'employee_number'];
 
@@ -19,7 +19,7 @@ final class BusinessMessageTemplates
             throw new InvalidArgumentException('Unsupported notification event.');
         }
 
-        return $event === 'employee.created' ? ['employee'] : ['applicant', 'admin'];
+        return ($event === 'employee.created' || str_starts_with($event,'attendance.')) ? ['employee'] : ['applicant', 'admin'];
     }
 
     /** @param array<string, string> $values */
@@ -49,6 +49,9 @@ final class BusinessMessageTemplates
     {
         $this->audiences($event);
         $label = ucfirst(str_replace('.', ' application ', $event));
+        if (str_starts_with($event,'attendance.')) {
+            return ['subject'=>'Attendance update — {reference}','body'=>'Hello {name}, your attendance for {reference}: {status}. Please check your employee portal or contact HR.'];
+        }
         if ($event === 'employee.created') {
             return ['subject' => 'Welcome to {company_name}', 'body' => 'Hello {name}, your employee record {employee_number} has been created at {company_name}. Please contact the administration team for further information.'];
         }

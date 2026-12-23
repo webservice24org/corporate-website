@@ -1,0 +1,1 @@
+const o="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none",e="inline-block rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm disabled:opacity-50";export{e as a,o as b};

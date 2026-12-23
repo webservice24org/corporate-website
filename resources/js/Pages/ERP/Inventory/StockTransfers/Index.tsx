@@ -1,3 +1,4 @@
+import { CleanupAction, ArchiveFilter } from '@/Components/ERP/Inventory/CleanupAction';
 
 import { Head, Link, router } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
@@ -15,6 +16,7 @@ type Warehouse = {
 } | null;
 
 type Transfer = {
+    cleanup_archived?: number | null;
     id: number;
     document_number: string;
     transfer_date: string;
@@ -108,9 +110,6 @@ export default function Index({
         filters.status ?? ''
     );
 
-    const [deletingId, setDeletingId] = useState<
-        number | null
-    >(null);
 
     const applyFilters = (
         event: FormEvent<HTMLFormElement>
@@ -152,34 +151,10 @@ export default function Index({
         );
     };
 
-    const deleteDraft = (transfer: Transfer) => {
-        if (
-            transfer.status !== 'draft' ||
-            deletingId !== null
-        ) {
-            return;
-        }
-
-        if (
-            !window.confirm(
-                `Delete draft ${transfer.document_number}? ` +
-                    'This cannot be undone.'
-            )
-        ) {
-            return;
-        }
-
-        setDeletingId(transfer.id);
-
-        router.delete(`${BASE}/${transfer.id}`, {
-            preserveScroll: true,
-            onFinish: () => setDeletingId(null),
-        });
-    };
-
     return (
         <ERPLayout>
             <Head title="Stock Transfers" />
+            <ArchiveFilter />
 
             <main className="mx-auto w-full min-w-0 max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
                 {/* Page Header */}
@@ -427,26 +402,10 @@ export default function Index({
                                                                     Edit
                                                                 </Link>
 
-                                                                <button
-                                                                    type="button"
-                                                                    disabled={
-                                                                        deletingId !==
-                                                                        null
-                                                                    }
-                                                                    onClick={() =>
-                                                                        deleteDraft(
-                                                                            transfer
-                                                                        )
-                                                                    }
-                                                                    className="font-medium text-red-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400"
-                                                                >
-                                                                    {deletingId ===
-                                                                    transfer.id
-                                                                        ? 'Deleting…'
-                                                                        : 'Delete'}
-                                                                </button>
+
                                                             </>
                                                         )}
+                                                        <CleanupAction type="transfer" id={transfer.id} operation={transfer.status === 'draft' ? 'delete' : transfer.cleanup_archived ? 'restore' : 'archive'} archived={!!transfer.cleanup_archived} />
                                                     </div>
                                                 </td>
                                             </tr>

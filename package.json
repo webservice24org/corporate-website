@@ -32,6 +32,7 @@
         "@dnd-kit/utilities": "^3.2.2",
         "@fontsource-variable/geist": "^5.3.0",
         "@tanstack/react-table": "^8.21.3",
+        "@webservice24org/laravel-tiptap-editor": "^1.1.0",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "lucide-react": "^1.33.0",

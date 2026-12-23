@@ -154,7 +154,7 @@ class AttendancePunchIngestor
             return $existing;
         }
 
-        return AttendanceRawPunch::create([
+        $punch = AttendanceRawPunch::create([
             'company_id' => $device->company_id,
 
             'device_id' => $device->id,
@@ -203,6 +203,8 @@ class AttendancePunchIngestor
 
             'received_at' => now(),
         ]);
+        if ($punch->employee_id) \App\Services\Notifications\AttendanceBellSync::afterSaved('device',(int)$punch->id);
+        return $punch;
     }
 
     private function makeIngestionKey(

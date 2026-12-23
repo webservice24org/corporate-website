@@ -9,10 +9,14 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\Unit;
+use App\Services\Inventory\ProductDescription;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -122,12 +126,17 @@ class ProductController extends Controller
 
         return Inertia::render('ERP/Inventory/Products/Show', [
             'product' => $product,
+            'shortDescriptionHtml' => app(ProductDescription::class)->shortHtml($product->short_description),
+            'descriptionHtml' => app(ProductDescription::class)->html($product->description),
         ]);
     }
 
     public function edit(Product $product): Response
     {
         $product->load('variants');
+        // Only the edit response is converted; opening a form never changes the database.
+        $product->description = app(ProductDescription::class)->html($product->description);
+        $product->short_description = app(ProductDescription::class)->shortHtml($product->short_description);
 
         return Inertia::render('ERP/Inventory/Products/Edit', [
             'product' => $product,
@@ -213,8 +222,8 @@ class ProductController extends Controller
             'remove_featured_image' => ['nullable', 'boolean'],
             'remove_gallery_images' => ['nullable', 'array'],
             'remove_gallery_images.*' => ['string', 'max:500'],
-            'short_description' => ['nullable', 'string', 'max:1000'],
-            'description' => ['nullable', 'string', 'max:20000'],
+            'short_description' => ['nullable', 'string', 'max:20000'],
+            'description' => ['nullable', 'string', 'max:200000'],
             'purchase_price' => ['required', 'numeric', 'min:0'],
             'selling_price' => ['required', 'numeric', 'min:0'],
             'track_inventory' => ['required', 'boolean'],
@@ -250,7 +259,51 @@ class ProductController extends Controller
             ->where('company_id', $companyId)
             ->firstOrFail();
 
+        if (array_key_exists('short_description', $data)) {
+            $formatter = app(ProductDescription::class);
+            $html = $formatter->shortHtml($data['short_description']);
+            $plain = $formatter->textFromHtml($html);
+
+            // Retain the original 1,000-character text limit while allowing HTML
+            // markup. The TEXT column is bounded by bytes, not characters.
+            if (Str::length($plain) > 1000 || strlen($html) > 60000) {
+                throw ValidationException::withMessages([
+                    'short_description' => 'The short description must not exceed 1,000 text characters or 60,000 formatted bytes.',
+                ]);
+            }
+
+            $data['short_description'] = $plain === '' ? null : $html;
+        }
+
+        if (array_key_exists('description', $data)) {
+            $data['description'] = $data['description'] === null
+                ? null
+                : app(ProductDescription::class)->html($data['description']);
+        }
+
         return $data;
+    }
+
+    public function editorImage(Request $request): JsonResponse
+    {
+        // Match the permissions of the existing create and edit product forms.
+        abort_unless(
+            $request->user()->can('erp.products.create') || $request->user()->can('erp.products.edit'),
+            403
+        );
+        $request->validate([
+            'image' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=6000,max_height=6000'],
+        ]);
+
+        $path = $request->file('image')->store('products/editor', 'public');
+        abort_unless($path, 500, 'Image storage failed.');
+
+        // Editor images are public catalog assets. Keep them separate from featured/gallery images.
+        return response()->json([
+            'url' => '/storage/'.$path,
+            'path' => $path,
+            'temporary' => false,
+        ], 201);
     }
 
     private function handleImages(

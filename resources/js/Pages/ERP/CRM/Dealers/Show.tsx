@@ -35,7 +35,7 @@ type Props = {
 export default function Show({
     dealer,
 }: Props) {
-    const { can } =
+    const { can, isSuperAdmin } =
         useAuthorization();
 
     const canEdit =
@@ -92,10 +92,11 @@ export default function Show({
                             </p>
                         </div>
 
-                        {(canEdit ||
+                        {(isSuperAdmin || canEdit ||
                             canManageDocuments ||
                             canViewActivity) && (
                             <div className="flex flex-wrap gap-2">
+                            {isSuperAdmin && <a href={`/erp/buyer-approvals?type=dealer&target_id=${dealer.id}`} className="inline-flex h-10 items-center rounded-md border border-indigo-200 bg-indigo-50 px-4 text-sm font-medium text-indigo-700">Change Requests</a>}
                                 {canViewActivity && (
                                     <Link
                                         href={`/erp/crm/dealers/${dealer.id}/activity`}

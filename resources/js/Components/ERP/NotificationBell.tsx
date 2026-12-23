@@ -8,10 +8,12 @@ import {
     Bell,
     CheckCheck,
     ExternalLink,
+    LogIn, LogOut, Clock3,
 } from "lucide-react";
 
 import {
     useEffect,
+    useCallback,
     useRef,
     useState,
 } from "react";
@@ -90,61 +92,51 @@ function timeAgo(
     return date.toLocaleDateString();
 }
 
-export default function NotificationBell() {
+export default function NotificationBell({panel = "erp"}: {panel?: "erp" | "cms"}) {
     const {
         erpNotifications,
     } =
         usePage<SharedProps>()
             .props;
 
-    const notifications = erpNotifications ?? {
-        unread_count: 0,
-        items: [],
-    };
-
-    const [
-        pending,
-        setPending,
-    ] = useState(false);
-
-    const [
-        open,
-        setOpen,
-    ] =
-        useState(false);
-
-    const wrapperRef =
-        useRef<HTMLDivElement>(
-            null
-        );
-
-    /*
-     * Refresh only the shared
-     * notification payload every
-     * 60 seconds.
-     */
-    useEffect(
-        () => {
-            const interval =
-                window.setInterval(
-                    () => {
-                        if (document.visibilityState === "visible") {
-                            router.reload({
-                                only: ["erpNotifications"],
-                            });
-                        }
-                    },
-                    60_000
-                );
-
-            return () => {
-                window.clearInterval(
-                    interval
-                );
-            };
-        },
-        []
-    );
+    const [notifications, setNotifications] = useState<ErpNotificationShared>(erpNotifications ?? {unread_count: 0, items: []});
+    const [pending, setPending] = useState(false);
+    const [open, setOpen] = useState(false);
+    const wrapperRef = useRef<HTMLDivElement>(null);
+    const requestRef = useRef<AbortController | null>(null);
+    const refresh = useCallback(async () => {
+        if (document.visibilityState !== "visible" || requestRef.current) return;
+        const controller = new AbortController();
+        requestRef.current = controller;
+        try {
+            const response = await fetch("/erp/notifications/feed", {
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: {Accept: "application/json"},
+                signal: controller.signal,
+            });
+            if (response.ok && response.headers.get("content-type")?.includes("application/json")) {
+                const data = await response.json();
+                if (!controller.signal.aborted && typeof data.unread_count === "number" && Array.isArray(data.items)) setNotifications(data);
+            }
+        } catch { /* Temporary network failures must not interrupt the current page. */ }
+        finally { if (requestRef.current === controller) requestRef.current = null; }
+    }, []);
+    useEffect(() => { if (erpNotifications) setNotifications(erpNotifications); }, [erpNotifications]);
+    useEffect(() => {
+        void refresh();
+        const interval = window.setInterval(refresh, 15000);
+        window.addEventListener("focus", refresh);
+        document.addEventListener("visibilitychange", refresh);
+        return () => {
+            window.clearInterval(interval);
+            window.removeEventListener("focus", refresh);
+            document.removeEventListener("visibilitychange", refresh);
+            requestRef.current?.abort();
+            requestRef.current = null;
+        };
+    }, [refresh]);
+    useEffect(() => { if (open) void refresh(); }, [open, refresh]);
 
     /*
      * Close dropdown when clicking
@@ -253,9 +245,9 @@ export default function NotificationBell() {
                         true,
 
                     onSuccess: () => {
-                        router.reload({
-                            only: ["erpNotifications"],
-                        });
+                        requestRef.current?.abort();
+                        requestRef.current = null;
+                        void refresh();
                     },
                     onFinish: () => setPending(false),
                 }
@@ -280,7 +272,7 @@ export default function NotificationBell() {
                     )
                 }
                 className="relative inline-flex h-10 w-10 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-900"
-                aria-label="Notifications"
+                aria-label={`Notifications (${notifications.unread_count} unread)`}
                 aria-expanded={open}
                 aria-haspopup="dialog"
             >
@@ -298,7 +290,7 @@ export default function NotificationBell() {
             </button>
 
             {open && (
-                <div role="dialog" aria-label="Recent notifications" className="absolute right-0 z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-950">
+                <div role="dialog" aria-label="Recent notifications" className="fixed right-3 top-16 z-50 mt-2 w-[min(24rem,calc(100vw-2rem))] sm:absolute sm:right-0 sm:top-auto overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-950">
                     <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
                         <div>
                             <h3 className="text-sm font-semibold">
@@ -352,7 +344,7 @@ export default function NotificationBell() {
                                     <div className="flex gap-3">
                                         <div className="relative mt-1 shrink-0">
                                             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-900">
-                                                <Bell className="h-4 w-4" />
+                                                {notification.direction === "check_in" ? <LogIn className="h-4 w-4 text-emerald-600"/> : notification.direction === "check_out" ? <LogOut className="h-4 w-4 text-indigo-600"/> : notification.attendance_source ? <Clock3 className="h-4 w-4 text-amber-600"/> : <Bell className="h-4 w-4"/>}
                                             </div>
 
                                             {!notification.read_at && (
@@ -362,7 +354,7 @@ export default function NotificationBell() {
 
                                         <div className="min-w-0 flex-1">
                                             <div className="flex items-start justify-between gap-2">
-                                                <p className="truncate text-sm font-medium">
+                                                <p className="text-sm font-medium">
                                                     {
                                                         notification.title
                                                     }
@@ -374,7 +366,7 @@ export default function NotificationBell() {
                                             </div>
 
                                             {notification.message && (
-                                                <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">
+                                                <p className="mt-1 text-xs leading-5 text-slate-500">
                                                     {
                                                         notification.message
                                                     }
@@ -427,7 +419,7 @@ export default function NotificationBell() {
 
                     <div className="border-t border-slate-200 p-2 dark:border-slate-800">
                         <Link
-                            href="/erp/notifications"
+                            href={panel === "cms" ? "/erp/notifications?panel=cms" : "/erp/notifications"}
                             onClick={() => setOpen(false)}
                             className="flex h-9 items-center justify-center rounded-md text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-900"
                         >

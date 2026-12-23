@@ -13,8 +13,11 @@ import {
 } from "lucide-react";
 
 import ERPLayout from "@/Layouts/erp-layout";
+import { useAuthorization } from "@/hooks/useAuthorization";
 
 export default function Index() {
+    const { isSuperAdmin } = useAuthorization();
+
     return (
         <ERPLayout>
             <Head title="ERP Dashboard" />
@@ -39,7 +42,7 @@ export default function Index() {
                 </p>
             </div>
 
-            {/* Foundation status */}
+            <div className="mb-6 flex flex-wrap gap-3"><a className="rounded-lg border bg-white p-4" href="/erp/sales/website-orders">Website order management</a><a className="rounded-lg border bg-white p-4" href="/erp/sales/orders">Sales orders</a><a className="rounded-lg border bg-white p-4" href="/erp/sales/invoices">Invoices</a><a className="rounded-lg border bg-white p-4" href="/erp/buyer-approvals">Buyer approvals (Super Admin)</a>{isSuperAdmin && <a className="rounded-lg border bg-white p-4" href="/erp/partner-certificates">Partner certificates</a>}</div>
             <div className="mb-8 rounded-xl border border-indigo-200 bg-indigo-50 p-6">
                 <div className="flex items-start gap-4">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-indigo-100">

@@ -5,19 +5,44 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Page;
 use App\Models\PageSection;
+use App\Services\PageBuilder\ProductCatalog;
+use App\Services\PageBuilder\CmsContentLibrary;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class PageBuilderController extends Controller
 {
-    public function edit(Page $page): Response
+    public function __construct(private readonly ProductCatalog $catalog) {}
+
+    public function productOptions(Request $request)
+    {
+        return response()->json(
+            $this->catalog->lookup($request->user(), $request->all()),
+            200,
+            ['Cache-Control' => 'private, no-store'],
+        );
+    }
+
+    public function edit(Request $request, Page $page): Response
     {
         $page->load([
             'sections' => fn ($query) => $query->orderBy('sort_order'),
         ]);
 
+        $user = $request->user();
+        foreach ($page->sections as $section) {
+            if ($section->type === 'products') {
+                $section->settings = $this->catalog->canEdit($user, $section->settings ?? [])
+                    ? $this->catalog->withDetailDefaults($section->settings ?? [])
+                    : ['restricted' => true];
+            }
+        }
+
         return Inertia::render('Admin/Pages/Builder', [
+            'cmsContentFeed' => app(CmsContentLibrary::class)->feed(),
+            'canUseProducts' => $user->can('page-builder.edit') && $user->can('erp.products.view'),
+            'productCompanies' => $this->catalog->companies($user),
             'page' => $page,
         ]);
     }
@@ -41,6 +66,16 @@ class PageBuilderController extends Controller
                 'array',
             ],
         ]);
+
+        if ($validated['type'] === 'products') {
+            $validated['settings'] = $this->catalog->validateSettings(
+                $request->user(), $validated['variant'], $validated['settings']
+            );
+        }
+
+        if (in_array($validated['type'],CmsContentLibrary::TYPES,true)) {
+            $validated['settings']=app(CmsContentLibrary::class)->validateSettings($validated['type'],$validated['variant'],$validated['settings']);
+        }
 
         $nextOrder =
             ($page->sections()->max('sort_order') ?? 0) + 1;
@@ -98,6 +133,17 @@ class PageBuilderController extends Controller
             ],
         ]);
 
+        if ($section->type === 'products') {
+            abort_unless($this->catalog->canEdit($request->user(), $section->settings ?? []), 403);
+            $validated['settings'] = $this->catalog->validateSettings(
+                $request->user(), $validated['variant'], $validated['settings']
+            );
+        }
+
+        if (in_array($section->type,CmsContentLibrary::TYPES,true)) {
+            $validated['settings']=app(CmsContentLibrary::class)->validateSettings($section->type,$validated['variant'],$validated['settings']);
+        }
+
         $section->update($validated);
 
         return back()->with(
@@ -107,6 +153,7 @@ class PageBuilderController extends Controller
     }
 
     public function duplicateSection(
+        Request $request,
         Page $page,
         PageSection $section,
     ) {
@@ -114,6 +161,10 @@ class PageBuilderController extends Controller
             $page,
             $section,
         );
+
+        if ($section->type === 'products') {
+            abort_unless($this->catalog->canEdit($request->user(), $section->settings ?? []), 403);
+        }
 
         $sectionsAfter = $page->sections()
             ->where(
@@ -231,6 +282,10 @@ class PageBuilderController extends Controller
             $page,
             $section,
         );
+
+        if ($section->type === 'products') {
+            abort_unless($this->catalog->canEdit(request()->user(), $section->settings ?? []), 403);
+        }
 
         $section->delete();
 

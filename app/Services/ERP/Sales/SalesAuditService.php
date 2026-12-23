@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\ERP\Sales;
 
 use App\Models\SalesDocumentEvent;
+use App\Models\SalesQuotation;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -31,7 +32,12 @@ final class SalesAuditService
         $model = $this->registry->model($type);
         $document = $model::query()->where('company_id', $companyId)->lockForUpdate()->findOrFail($documentId);
         if (in_array($action, ['approve', 'credit-override'], true)) {
-            $this->guard->assertIndependentApprover($actor, $document);
+            $this->guard->assertActionApprover($actor, $document, $action, $reason);
+            if ($action === 'approve' && $document instanceof SalesQuotation
+                && $this->guard->quotationApprovalMode($actor, $document) === 'super_admin_self') {
+                // Derive the exception marker on the server, not from request data.
+                $after['approval_mode'] = 'super_admin_self';
+            }
         }
         $reason = $reason === null ? null : trim($reason);
         if (in_array($action, ['reject', 'cancel', 'reverse', 'credit-override'], true) && ($reason === null || $reason === '')) {

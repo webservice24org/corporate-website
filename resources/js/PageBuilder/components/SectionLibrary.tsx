@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { router } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import type { FormDataConvertible } from "@inertiajs/core";
 import {
     Check,
@@ -61,8 +61,12 @@ export default function SectionLibrary({
 
     const [insertingId, setInsertingId] = useState<string | null>(null);
 
+    const allowProducts = usePage().props.canUseProducts === true;
+    const groups = useMemo(() => sectionRegistry.filter(
+        (group) => group.type !== "products" || allowProducts
+    ), [allowProducts]);
     const designs = useMemo(() => {
-        return sectionRegistry.flatMap((group) =>
+        return groups.flatMap((group) =>
             group.designs
                 .filter(() => {
                     if (activeFilter === "all") {
@@ -87,7 +91,7 @@ export default function SectionLibrary({
                     design,
                 })),
         );
-    }, [activeFilter, search]);
+    }, [activeFilter, search, groups]);
 
     const insertSection = (
         group: SectionGroup,
@@ -164,7 +168,7 @@ export default function SectionLibrary({
                             All
                         </FilterButton>
 
-                        {sectionRegistry.map((group) => (
+                        {groups.map((group) => (
                             <FilterButton
                                 key={group.type}
                                 active={activeFilter === group.type}
@@ -195,6 +199,7 @@ export default function SectionLibrary({
                                                 <Component
                                                     settings={design.defaultSettings}
                                                     preview
+                                                    libraryPreview
                                                 />
                                             </div>
 
@@ -304,6 +309,7 @@ export default function SectionLibrary({
                                             previewDesign.design.defaultSettings
                                         }
                                         preview
+                                        libraryPreview
                                     />
                                 );
                             })()}

@@ -24,6 +24,9 @@ class RolePermissionSeeder extends Seeder
 
             'dashboard.view',
 
+            'blogs.view', 'blogs.create', 'blogs.edit', 'blogs.publish', 'blogs.delete',
+            'events.view', 'events.create', 'events.edit', 'events.publish', 'events.delete',
+
             'pages.view',
             'pages.create',
             'pages.edit',
@@ -364,6 +367,9 @@ class RolePermissionSeeder extends Seeder
         $admin->syncPermissions([
             'dashboard.view',
 
+            'blogs.view', 'blogs.create', 'blogs.edit', 'blogs.publish', 'blogs.delete',
+            'events.view', 'events.create', 'events.edit', 'events.publish', 'events.delete',
+
             'pages.view',
             'pages.create',
             'pages.edit',
@@ -405,6 +411,9 @@ class RolePermissionSeeder extends Seeder
         $editor->syncPermissions([
             'dashboard.view',
 
+            'blogs.view', 'blogs.create', 'blogs.edit',
+            'events.view', 'events.create', 'events.edit',
+
             'pages.view',
             'pages.create',
             'pages.edit',
@@ -412,6 +421,8 @@ class RolePermissionSeeder extends Seeder
             'page-builder.view',
             'page-builder.edit',
         ]);
+
+        $this->call(InventoryCleanupPermissionSeeder::class);
 
         app(
             PermissionRegistrar::class
