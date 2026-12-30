@@ -21,6 +21,7 @@ type Variant = {
     product_id: number;
     name: string;
     sku: string | null;
+    cost_price: string | null;
 };
 
 type Product = {
@@ -28,6 +29,7 @@ type Product = {
     company_id: number;
     name: string;
     sku: string | null;
+    cost_price: string | null;
     variants: Variant[];
 };
 
@@ -214,9 +216,11 @@ export default function Form({
     };
 
     const changeProduct = (index: number, productId: string) => {
+        const product = products.find(row => String(row.id) === productId);
         setItem(index, {
             product_id: productId,
             product_variant_id: "",
+            unit_cost: product?.cost_price ?? "",
         });
     };
 
@@ -488,12 +492,13 @@ export default function Form({
                                                     className={inputClass}
                                                     value={item.product_variant_id}
                                                     disabled={!hasVariants}
-                                                    onChange={(event) =>
+                                                    onChange={(event) => {
+                                                        const chosen = variants.find(row => String(row.id) === event.target.value);
                                                         setItem(index, {
-                                                            product_variant_id:
-                                                                event.target.value,
-                                                        })
-                                                    }
+                                                            product_variant_id: event.target.value,
+                                                            unit_cost: chosen?.cost_price ?? product?.cost_price ?? "",
+                                                        });
+                                                    }}
                                                     required={hasVariants}
                                                 >
                                                     <option value="">
@@ -563,6 +568,7 @@ export default function Form({
                                                     }
                                                     required
                                                 />
+                                                <p className="mt-1 text-xs text-slate-500">Making cost suggested; confirm actual opening value.</p>
                                                 {error(`items.${index}.unit_cost`) && (
                                                     <p className="mt-1 text-xs text-red-600">
                                                         {error(`items.${index}.unit_cost`)}

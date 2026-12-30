@@ -16,6 +16,10 @@ class ProductVariant extends Model
         'attributes',
         'purchase_price',
         'selling_price',
+        'cost_price',
+        'depot_price',
+        'dealer_price',
+        'retail_seller_price',
         'is_active',
     ];
 
@@ -23,6 +27,10 @@ class ProductVariant extends Model
         'attributes' => 'array',
         'purchase_price' => 'decimal:2',
         'selling_price' => 'decimal:2',
+        'cost_price' => 'decimal:2',
+        'depot_price' => 'decimal:2',
+        'dealer_price' => 'decimal:2',
+        'retail_seller_price' => 'decimal:2',
         'is_active' => 'boolean',
     ];
 

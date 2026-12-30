@@ -74,7 +74,15 @@ export default function Show({ product, descriptionHtml, shortDescriptionHtml }:
                     <div className="space-y-6">
                         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                             <Metric label="Purchase" value={Number(product.purchase_price).toLocaleString()} />
-                            <Metric label="Selling" value={Number(product.selling_price).toLocaleString()} />
+                            <Metric label="Customer price (MRP)" value={Number(product.selling_price).toLocaleString()} />
+                            <Metric label="Making cost" value={product.cost_price == null ? "Not set" : Number(product.cost_price).toLocaleString()} />
+                            {([
+                                ["depot_price", "Depot"],
+                                ["dealer_price", "Dealer"],
+                                ["retail_seller_price", "Retail seller"],
+                            ] as const).map(([field, label]) => (
+                                <Metric key={field} label={label} value={product[field] == null ? "Customer price" : Number(product[field]).toLocaleString()} />
+                            ))}
                             <Metric
                                 label="Inventory"
                                 value={
@@ -135,6 +143,16 @@ export default function Show({ product, descriptionHtml, shortDescriptionHtml }:
                                                     : "Default price"}
                                             </span>
                                             <span>{variant.is_active ? "Active" : "Inactive"}</span>
+                                            <div className="grid gap-2 text-xs text-slate-500 md:col-span-4 sm:grid-cols-2 lg:grid-cols-4">
+                                                {([
+                                                    ["cost_price", "Making cost"],
+                                                    ["depot_price", "Depot"],
+                                                    ["dealer_price", "Dealer"],
+                                                    ["retail_seller_price", "Retail seller"],
+                                                ] as const).map(([field, label]) => (
+                                                    <span key={field}>{label}: {variant[field] == null ? "Inherited" : Number(variant[field]).toLocaleString()}</span>
+                                                ))}
+                                            </div>
                                         </div>
                                     ))}
                                 </div>

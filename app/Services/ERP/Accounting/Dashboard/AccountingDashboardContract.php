@@ -11,7 +11,11 @@ final class AccountingDashboardContract
     public function profit(array $report, string $url): array
     {
         $expense = '0.00';
+        $cogs = '0.00';
         foreach ($report['sections'] as $section) {
+            if ($section['role'] === 'cogs') {
+                $cogs = $section['amount'];
+            }
             if (in_array($section['role'], ['cogs', 'operating_expense', 'other_expense'], true)) {
                 $expense = bcadd($expense, $section['amount'], 2);
             }
@@ -19,9 +23,11 @@ final class AccountingDashboardContract
         $status = $report['classification_complete'] ? 'posted_gl' : 'review';
 
         return [
-            $this->card('revenue', 'Net operating revenue', $report['net_revenue'], 'period', $status, $url, 'Operating revenue less sales allowances; other income is separate in Profit and Loss.'),
+            $this->card('revenue', 'Net sales / operating revenue', $report['net_revenue'], 'period', $status, $url, 'Operating revenue less sales allowances; other income is separate in Profit and Loss.'),
             $this->card('expenses', 'Cost and expenses', $expense, 'period', $status, $url, 'COGS plus operating and other expenses. Exact posted GL; current classification.'),
-            $this->card('profit', 'Period result', $report['provisional_result'], 'period', $status, $url, 'Includes other income. Journal evidence checked; native completeness requires separate review.'),
+            $this->card('profit', 'Net profit / loss', $report['provisional_result'], 'period', $status, $url, 'Includes other income. Journal evidence checked; native completeness requires separate review.'),
+            $this->card('cogs', 'Cost of goods sold', $cogs, 'period', $status, $url, 'Actual posted inventory cost, not today’s catalog making cost.'),
+            $this->card('gross_profit', 'Gross profit / loss', $report['gross_profit'], 'period', $status, $url, 'Net operating revenue less recognized cost of goods sold; before operating expenses.'),
         ];
     }
 

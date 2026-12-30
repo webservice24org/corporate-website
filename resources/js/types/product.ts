@@ -32,6 +32,10 @@ export type ProductVariant = {
     attributes: Record<string, string> | null;
     purchase_price: string | number | null;
     selling_price: string | number | null;
+    cost_price: string | number | null;
+    depot_price: string | number | null;
+    dealer_price: string | number | null;
+    retail_seller_price: string | number | null;
     is_active: boolean;
 };
 
@@ -43,6 +47,10 @@ export type ProductVariantFormData = {
     attributes: Record<string, string>;
     purchase_price: string | number;
     selling_price: string | number;
+    cost_price: string | number;
+    depot_price: string | number;
+    dealer_price: string | number;
+    retail_seller_price: string | number;
     is_active: boolean;
 };
 
@@ -70,6 +78,10 @@ export type Product = {
     description: string | null;
     purchase_price: string | number;
     selling_price: string | number;
+    cost_price: string | number | null;
+    depot_price: string | number | null;
+    dealer_price: string | number | null;
+    retail_seller_price: string | number | null;
     track_inventory: boolean;
     allow_negative_stock: boolean;
     reorder_level: string | number;
@@ -102,6 +114,10 @@ export type ProductFormData = {
     description: string;
     purchase_price: string | number;
     selling_price: string | number;
+    cost_price: string | number;
+    depot_price: string | number;
+    dealer_price: string | number;
+    retail_seller_price: string | number;
     track_inventory: boolean;
     allow_negative_stock: boolean;
     reorder_level: string | number;

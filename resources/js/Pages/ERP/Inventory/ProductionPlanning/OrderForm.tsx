@@ -1,0 +1,24 @@
+import { Head, Link, useForm } from '@inertiajs/react';
+import { ArrowLeft } from 'lucide-react';
+import ERPLayout from '@/Layouts/erp-layout';
+import { Header, Field, Flash, Errors, PLANS, ORDERS, qty, input, panel, primary, secondary } from './shared';
+import type { Plan, Line, Order } from './shared';
+type Employee={id:number;name:string;number:string};
+type Body={company_id:string;plan_id:string;plan_line_id:string;revision:number|null;target_quantity:string;starts_on:string;ends_on:string;priority:string;work_centre:string;supervisor_id:string;notes:string};
+export default function OrderForm({order,plan,line,employees}:{order:Order|null;plan:Plan;line:Line;employees:Employee[]}){
+    const form=useForm<Body>({company_id:String(plan.company_id),plan_id:order?'':String(plan.id),plan_line_id:order?'':String(line.id),revision:order?.revision??null,target_quantity:String(order?.target_quantity??line.remaining),starts_on:order?.starts_on??plan.starts_on,ends_on:order?.ends_on??plan.ends_on,priority:order?.priority??'normal',work_centre:order?.work_centre??'',supervisor_id:String(order?.supervisor_id??''),notes:order?.notes??''});
+    return <ERPLayout><Head title={order?'Edit manufacturing order':'Create manufacturing order'}/><div className="space-y-5"><Header title={order?'Edit manufacturing order':'Create manufacturing order'} subtitle="Reserve a quantity from the released plan and assign an operational schedule."><Link className={secondary} href={order?ORDERS+'/'+order.id:PLANS+'/'+plan.id}><ArrowLeft size={16}/> Back</Link></Header><Flash/>
+        <section className={panel}><p className="text-xs font-semibold uppercase text-slate-500">Released plan target</p><div className="mt-1 flex flex-wrap items-start justify-between gap-3"><div><Link href={PLANS+'/'+plan.id} className="text-lg font-semibold text-indigo-700">{plan.title}</Link><p className="text-sm text-slate-600">{line.product_name}{line.variant_name?' · '+line.variant_name:''} → {line.warehouse_name}</p><p className="mt-1 text-xs text-slate-500">{plan.starts_on} to {plan.ends_on}</p></div><div className="rounded-xl bg-indigo-50 p-3"><p className="text-xs text-indigo-700">Available plan quantity{order?' (including this draft)':''}</p><p className="text-xl font-bold text-indigo-900">{qty(line.remaining)} {line.unit_name}</p></div></div></section>
+        <form className="space-y-5" onSubmit={e=>{e.preventDefault();if(order)form.put(ORDERS+'/'+order.id);else form.post(ORDERS);}}><Errors errors={form.errors as Record<string,string|undefined>}/>
+            <section className={panel+' space-y-4'}><h2 className="text-lg font-semibold">Order schedule</h2><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <Field label={'Order quantity ('+line.unit_name+')'}><input className={input} required inputMode="decimal" value={form.data.target_quantity} onChange={e=>form.setData('target_quantity',e.target.value)}/></Field>
+                <Field label="Planned start"><input className={input} type="date" required min={plan.starts_on} max={plan.ends_on} value={form.data.starts_on} onChange={e=>form.setData('starts_on',e.target.value)}/></Field>
+                <Field label="Planned finish"><input className={input} type="date" required min={form.data.starts_on} max={plan.ends_on} value={form.data.ends_on} onChange={e=>form.setData('ends_on',e.target.value)}/></Field>
+                <Field label="Priority"><select className={input} value={form.data.priority} onChange={e=>form.setData('priority',e.target.value)}>{['low','normal','high','urgent'].map(p=><option key={p} value={p}>{p}</option>)}</select></Field>
+                <Field label="Work centre / production line"><input className={input} value={form.data.work_centre} maxLength={120} onChange={e=>form.setData('work_centre',e.target.value)} placeholder="e.g. Line A · Day shift"/></Field>
+                <Field label="Responsible employee"><select className={input} value={form.data.supervisor_id} onChange={e=>form.setData('supervisor_id',e.target.value)}><option value="">Not assigned</option>{employees.map(e=><option key={e.id} value={e.id}>{e.number} · {e.name}</option>)}{form.data.supervisor_id&&!employees.some(e=>String(e.id)===form.data.supervisor_id)&&<option value={form.data.supervisor_id}>Unavailable employee</option>}</select></Field>
+            </div><Field label="Production instructions / notes"><textarea className={input} maxLength={3000} rows={4} value={form.data.notes} onChange={e=>form.setData('notes',e.target.value)}/></Field></section>
+            <div className="flex gap-2"><button className={primary} disabled={form.processing}>Save draft order</button><Link href={order?ORDERS+'/'+order.id:PLANS+'/'+plan.id} className={secondary}>Cancel</Link></div>
+        </form>
+    </div></ERPLayout>
+}

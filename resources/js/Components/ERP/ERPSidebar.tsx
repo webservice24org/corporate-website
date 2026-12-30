@@ -226,6 +226,9 @@ export default function ERPSidebar({
         can("erp.inventory-stock.view") ||
         can("erp.stock-movements.view") ||
         can("erp.opening-stocks.view") ||
+        can("erp.manufacturing-boms.view") ||
+        can("erp.production-planning.view") ||
+        can("erp.production-receipts.view") ||
         can("erp.stock-transfers.view") ||
         can("erp.low-stock-reports.view");
 
@@ -238,6 +241,10 @@ export default function ERPSidebar({
         url.startsWith("/erp/inventory/stock-movements") ||
         url.startsWith("/erp/inventory/stock") || 
         url.startsWith("/erp/inventory/opening-stocks") ||
+        url.startsWith("/erp/inventory/manufacturing-boms") ||
+        url.startsWith("/erp/inventory/production-plans") ||
+        url.startsWith("/erp/inventory/manufacturing-orders") ||
+        url.startsWith("/erp/inventory/production-receipts") ||
         url.startsWith("/erp/inventory/stock-transfers") ||
         url.startsWith("/erp/inventory/low-stock");
 
@@ -1318,6 +1325,24 @@ export default function ERPSidebar({
                                         />
                                     )}
 
+                                    {can("erp.manufacturing-boms.view") && (
+                                        <SidebarLink href="/erp/inventory/manufacturing-boms" label="Bill of Materials" icon={ClipboardList} currentUrl={url} onClick={closeMobile} />
+                                    )}
+                                    {can("erp.production-planning.view") && (
+                                        <>
+                                            <SidebarLink href="/erp/inventory/production-plans" label="Production Plans" icon={CalendarDays} currentUrl={url} onClick={closeMobile} />
+                                            <SidebarLink href="/erp/inventory/manufacturing-orders" label="Manufacturing Orders" icon={ClipboardList} currentUrl={url} onClick={closeMobile} />
+                                        </>
+                                    )}
+                                    {can("erp.production-receipts.view") && (
+                                        <SidebarLink
+                                            href="/erp/inventory/production-receipts"
+                                            label="Production Stock Receipts"
+                                            icon={ArrowLeftRight}
+                                            currentUrl={url}
+                                            onClick={closeMobile}
+                                        />
+                                    )}
                                     {can("erp.stock-transfers.view") && (
                                         <SidebarLink
                                             href="/erp/inventory/stock-transfers"

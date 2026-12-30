@@ -145,7 +145,7 @@ export default function ProductDetailsView({ product, collection, action, relate
                     <div className="pd-kicker">{label}</div>
                     <h1>{product.name}</h1>
                     {product.brand && <p className="pd-brand">Brand <strong>{product.brand}</strong></p>}
-                    {product.price && <p className="pd-price">{product.price}</p>}
+                    {product.price && <div><p className="pd-price">{product.price}</p><p className="text-xs text-slate-500">Customer price. Your account price is calculated at checkout.</p></div>}
                     {(product.summary_html?.trim() || product.description?.trim()) && (
                         product.summary_html !== undefined
                             ? <RichContent html={product.summary_html} className="pd-summary" />

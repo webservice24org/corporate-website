@@ -18,6 +18,8 @@ use App\Models\SalesOrder;
 use App\Models\SalesQuotation;
 use App\Models\User;
 use App\Models\WebsiteOrder;
+use App\Services\Inventory\ProductPricing;
+use Illuminate\Support\Facades\DB;
 use App\Services\ERP\Sales\SalesCompanyAccess;
 use App\Services\ERP\Sales\SalesDocumentGuard;
 use App\Services\ERP\Sales\SalesQuotationService;
@@ -206,9 +208,31 @@ final class SalesQuotationController extends Controller
             $opportunities = $opportunities->merge(Opportunity::query()->where('company_id', $companyId)->where('is_active', true)->whereKey($document->getAttribute('opportunity_id'))->get(['id', 'title']))->unique('id')->values();
         }
 
+        $buyerTiers = DB::table('website_buyer_customers')->where('company_id', $companyId)
+            ->whereIn('customer_id', $customers->pluck('id'))->pluck('buyer_type', 'customer_id');
+
         return [
-            'products' => $products->map(fn (Product $product): array => ['id' => $product->getKey(), 'name' => $product->getAttribute('name'), 'selling_price' => $product->getAttribute('selling_price'), 'has_variants' => (bool) $product->getAttribute('has_variants'), 'variants' => ProductVariant::query()->where('product_id', $product->getKey())->where('is_active', true)->get(['id', 'name', 'selling_price'])->toArray()])->all(),
-            'customers' => $customers->toArray(), 'leads' => $leads->toArray(), 'opportunities' => $opportunities->toArray(),
+            'products' => $products->map(function (Product $product): array {
+                $prices = $product->only(ProductPricing::SALES_COLUMNS);
+                return [
+                    'id' => $product->getKey(), 'name' => $product->name,
+                    'selling_price' => $product->selling_price,
+                    'prices' => ProductPricing::sales($prices),
+                    'has_variants' => (bool) $product->has_variants,
+                    'variants' => ProductVariant::query()->where('product_id', $product->getKey())
+                        ->where('is_active', true)->get(['id', 'name', ...ProductPricing::SALES_COLUMNS])
+                        ->map(fn (ProductVariant $variant): array => [
+                            'id' => $variant->id, 'name' => $variant->name, 'selling_price' => $variant->selling_price,
+                            'prices' => ProductPricing::sales($prices, $variant->only(ProductPricing::SALES_COLUMNS)),
+                        ])->all(),
+                ];
+            })->all(),
+            'customers' => $customers->map(fn (Customer $customer): array => [
+                'id' => $customer->id, 'name' => $customer->name,
+                'pricing_tier' => in_array($buyerTiers->get($customer->id), ProductPricing::TIERS, true)
+                    ? $buyerTiers->get($customer->id) : 'general-customer',
+            ])->values()->all(),
+            'leads' => $leads->toArray(), 'opportunities' => $opportunities->toArray(),
             'contacts' => $customerId === null ? [] : CustomerContact::query()->where('customer_id', $customerId)->get(['id', 'name'])->toArray(),
             'addresses' => $customerId === null ? [] : CustomerAddress::query()->where('customer_id', $customerId)->get(['id', 'address_type', 'label', 'address'])->toArray(),
         ];

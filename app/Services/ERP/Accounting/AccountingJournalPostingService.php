@@ -63,6 +63,7 @@ final class AccountingJournalPostingService
                 $this->fail('revision', 'The approved journal changed before posting.');
             }
             $checked = $this->evidence->verify($row);
+            \App\Services\ERP\Manufacturing\ManufacturingAllocationGuard::beforePost($company, $row);
             $before = $this->evidence->snapshot($row, $checked);
             $row->fill(['status' => 'posted', 'posted_by' => $actor->getKey(), 'posted_at' => CarbonImmutable::now('UTC'), 'revision' => (int) $row->getAttribute('revision') + 1, 'reason' => trim((string) $data['reason'])])->save();
             $this->audit->record($actor, $companyId, 'journal', $journalId, 'post', $before, $this->evidence->snapshot($row, $checked), trim((string) $data['reason']));

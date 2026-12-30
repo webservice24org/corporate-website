@@ -40,6 +40,8 @@ final class AccountingInventoryContext
         $types = match ($referenceType) {
             SalesReturn::class => ['sales_return', [StockMovement::TYPE_SALE_RETURN => StockMovement::DIRECTION_IN]],
             SalesDelivery::class => ['sales_delivery', [StockMovement::TYPE_SALE => StockMovement::DIRECTION_OUT]],
+            \App\Models\ManufacturingMaterialIssue::class => ['manufacturing_material_issue', [StockMovement::TYPE_MANUFACTURING_CONSUMPTION => StockMovement::DIRECTION_OUT]],
+            \App\Models\ProductionReceipt::class => ['production_receipt', [StockMovement::TYPE_PRODUCTION_RECEIPT => StockMovement::DIRECTION_IN]],
             GoodsReceipt::class => ['goods_receipt', [StockMovement::TYPE_PURCHASE_RECEIPT => StockMovement::DIRECTION_IN]],
             PurchaseReturn::class => ['purchase_return', [StockMovement::TYPE_PURCHASE_RETURN => StockMovement::DIRECTION_OUT]],
             StockTransfer::class => ['stock_transfer', [StockMovement::TYPE_TRANSFER_OUT => StockMovement::DIRECTION_OUT, StockMovement::TYPE_TRANSFER_IN => StockMovement::DIRECTION_IN]],

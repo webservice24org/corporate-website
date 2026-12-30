@@ -299,6 +299,17 @@ function formatPermission(
         'erp.stock-movements.delete': 'Stock movements — archive / restore / delete eligible test data',
         'erp.opening-stocks.delete': 'Opening stock — delete draft / archive',
         'erp.low-stock-reports.delete': 'Low stock report — reset warehouse override',
+        'erp.manufacturing-boms.view': 'Manufacturing BOM — view',
+        'erp.manufacturing-boms.manage': 'Manufacturing BOM — publish and archive versions',
+        'erp.manufacturing-boms.review': 'Manufacturing BOM — review batch conversion costs',
+        'erp.manufacturing-boms.report': 'Manufacturing BOM — cost and profitability report',
+        'erp.production-planning.view': 'Production planning — view',
+        'erp.production-planning.manage': 'Production planning — create, edit and start orders',
+        'erp.production-planning.release': 'Production planning — release and close',
+        'erp.production-planning.receive': 'Production planning — create linked receipt drafts',
+        'erp.production-receipts.view': 'Production receipts — view',
+        'erp.production-receipts.create': 'Production receipts — create / cancel draft',
+        'erp.production-receipts.post': 'Production receipts — post finished stock and WIP',
         'erp.stock-transfers.delete': 'Stock transfers — delete draft / archive',
     };
     if (inventoryCleanup[permission]) return inventoryCleanup[permission];

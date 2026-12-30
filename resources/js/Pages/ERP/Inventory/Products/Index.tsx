@@ -187,7 +187,7 @@ export default function Index({ products, companies, filters }: Props) {
                                     <th className="px-5 py-3">Category</th>
                                     <th className="px-5 py-3">Brand</th>
                                     <th className="px-5 py-3">Unit</th>
-                                    <th className="px-5 py-3 text-right">Selling Price</th>
+                                    <th className="px-5 py-3 text-right">Customer price (MRP)</th>
                                     <th className="px-5 py-3">Status</th>
                                     <th className="px-5 py-3 text-right">Actions</th>
                                 </tr>

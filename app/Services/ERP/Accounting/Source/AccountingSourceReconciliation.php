@@ -151,6 +151,22 @@ final class AccountingSourceReconciliation
         if ($result['currency'] !== $company->getAttribute('currency_code')) {
             return $this->result($result, 'currency_review', 'Source currency or its linked parent needs review before supported currency/cutover treatment can be established.');
         }
+        if ($kind === 'manufacturing_material_issue') {
+            if ($coverage->isNotEmpty() || $salesAdmissions !== 0 || $purchaseAdmissions !== 0) return $this->result($result, 'coverage_conflict', 'Material issue requires live immutable evidence.');
+            try { app(\App\Services\ERP\Manufacturing\MaterialIssueAccountingAdapter::class)->verify($company,$id); } catch (ValidationException|ModelNotFoundException|\InvalidArgumentException) { return $this->result($result,'integrity_error','Material issue evidence failed verification.'); }
+            return $this->result($result,'verified_live','Material issue, raw stock movements and inventory-to-WIP journal verified.');
+        }
+        if ($kind === 'production_receipt') {
+            if ($coverage->isNotEmpty() || $salesAdmissions !== 0 || $purchaseAdmissions !== 0) {
+                return $this->result($result, 'coverage_conflict', 'Production receipt requires its own live accounting evidence.');
+            }
+            try {
+                app(\App\Services\ERP\Manufacturing\ProductionReceiptAccountingAdapter::class)->verify($company, $id);
+            } catch (ValidationException|ModelNotFoundException|\InvalidArgumentException) {
+                return $this->result($result, 'integrity_error', 'Production receipt stock movement or journal evidence failed verification.');
+            }
+            return $this->result($result, 'verified_live', 'Production receipt, stock movement and WIP-to-inventory journal verified.');
+        }
         if ($kind === 'expense_finance') {
             if ($declared || $salesAdmissions !== 0 || $purchaseAdmissions !== 0) {
                 return $this->result($result, 'coverage_conflict', 'Expense finance uses its own native recognition/settlement manifests.');
@@ -282,6 +298,8 @@ final class AccountingSourceReconciliation
     private function correction(string $kind): string
     {
         return match ($kind) {
+            'manufacturing_material_issue' => 'Preserve the linked material issue and finished receipt; request a controlled correction.',
+            'production_receipt' => 'Preserve the original receipt and its stock/journal evidence. Request an audited production correction; never delete or manually reverse one side.',
             'bank_adjustment' => 'Use the independently approved native bank adjustment refund workflow and its opposite statement movement; matching itself creates no journal.',
             'cash_transfer', 'cash_transfer_reversal' => 'Use the authorized native transfer reversal workflow; do not manually reverse automatic transfer journals.',
             'sales_delivery', 'sales_invoice', 'sales_return', 'sales_credit_note' => 'Use the native linked return/credit workflow. Physical and commercial corrections remain separate; do not reverse an automatic journal manually.',

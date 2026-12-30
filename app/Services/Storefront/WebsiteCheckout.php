@@ -12,6 +12,7 @@ use App\Models\Unit;
 use App\Models\Upazila;
 use App\Models\User;
 use App\Models\WebsiteOrder;
+use App\Services\Inventory\ProductPricing;
 use App\Services\ERP\Sales\SalesQuotationMath;
 use App\Services\PageBuilder\ProductCatalog;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +41,7 @@ final class WebsiteCheckout
             ->when($writing, fn ($q) => $q->lockForUpdate())->find($product->unit_id);
         $variants = $product->has_variants
             ? $product->variants()->where('is_active', true)->orderBy('name')
-                ->when($writing, fn ($q) => $q->lockForUpdate())->get(['id', 'name', 'selling_price'])
+                ->when($writing, fn ($q) => $q->lockForUpdate())->get(['id', 'name', ...ProductPricing::SALES_COLUMNS])
             : collect();
         $accounts = $this->accounts->options($user, (int) $company->id);
         $visible = isset($details['product']['price']);
@@ -72,8 +73,19 @@ final class WebsiteCheckout
             return $props;
         }
 
+        $prices = $product->only(ProductPricing::SALES_COLUMNS);
+        $accountPrices = function (?array $variant = null) use ($s, $prices): array {
+            $result = [];
+            foreach ($s['accounts'] as $account) {
+                $result[$account['key']] = $s['visible']
+                    ? ProductPricing::sale($prices, $variant, $account['type']) : null;
+            }
+            return $result;
+        };
+
         return [
             ...$props,
+            'accountPrices' => $accountPrices(),
             'submissionId' => (string) Str::uuid(),
             'orderUrl' => route('website.orders.store', ['section' => $section, 'product' => $id], false),
             'accounts' => array_map(fn ($buyer) => array_intersect_key($buyer, array_flip(['key', 'type', 'name'])), $s['accounts']),
@@ -81,7 +93,7 @@ final class WebsiteCheckout
             'unit' => ['id' => $unit->id, 'name' => $unit->name, 'short' => $unit->short_name,
                 'places' => min(4, (int) $unit->decimal_places)],
             'variants' => $s['variants']->map(fn ($v) => ['id' => $v->id, 'name' => $v->name,
-                'price' => $s['visible'] ? ($v->selling_price ?? $product->selling_price) : null])->values()->all(),
+                'prices' => $accountPrices($v->only(ProductPricing::SALES_COLUMNS))])->values()->all(),
             'divisions' => Division::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'districts' => District::query()->where('is_active', true)->orderBy('name')->get(['id', 'division_id', 'name']),
             'upazilas' => Upazila::query()->where('is_active', true)->orderBy('name')->get(['id', 'district_id', 'name']),
@@ -149,7 +161,7 @@ final class WebsiteCheckout
                 throw ValidationException::withMessages([$field => 'Select an active division, district and upazila that belong together.']);
             }
 
-            $price = $variant?->selling_price ?? $product->selling_price;
+            $price = ProductPricing::sale($product->only(ProductPricing::SALES_COLUMNS), $variant?->only(ProductPricing::SALES_COLUMNS), $account['type']);
             $shown = $s['visible'] ? $s['company']->currency_code.' '.$price : null;
             if (($data['displayed_price'] ?? null) !== $shown) {
                 throw ValidationException::withMessages(['displayed_price' => 'The price has changed. Reload the page and review the current price.']);

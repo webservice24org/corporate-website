@@ -26,6 +26,8 @@ const items: AccountingLink[] = [
     { group: 'Banking', label: 'Bank Adjustments', href: '/erp/accounting/bank-adjustments', permissions: ['erp.bank-reconciliations.view', 'erp.bank-statements.view', 'erp.cash-books.view', 'erp.bank-adjustments.view'] },
     { group: 'Reports', label: 'General Ledger', href: '/erp/accounting/general-ledger', permissions: ['erp.general-ledger.view'] },
     { group: 'Reports', label: 'Trial Balance', href: '/erp/accounting/trial-balance', permissions: ['erp.trial-balance.view'] },
+    { group: 'Reports', label: 'Production Cost & Profitability', href: '/erp/inventory/manufacturing-boms/report', permissions: ['erp.manufacturing-boms.view', 'erp.manufacturing-boms.report'] },
+    { group: 'Reports', label: 'Manufacturing & Monthly Costing', href: '/erp/accounting/manufacturing-costs', permissions: ['erp.manufacturing-costs.manage', 'erp.profit-loss.view'] },
     { group: 'Reports', label: 'Profit and Loss', href: '/erp/accounting/profit-loss', permissions: ['erp.profit-loss.view'] },
     { group: 'Reports', label: 'Balance Sheet', href: '/erp/accounting/balance-sheet', permissions: ['erp.balance-sheet.view'] },
     { group: 'Reports', label: 'Cash Flow', href: '/erp/accounting/cash-flow', permissions: ['erp.cash-flow.view'] },

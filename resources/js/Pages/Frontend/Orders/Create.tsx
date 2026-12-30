@@ -14,7 +14,8 @@ type Checkout = {
     accounts: { key: string; type: string; name: string }[];
     contact: { name: string; phone: string };
     unit: Choice & { short: string; places: number };
-    variants: (Choice & { price: string | null })[];
+    accountPrices: Record<string, string | null>;
+    variants: (Choice & { prices: Record<string, string | null> })[];
     divisions: Choice[];
     districts: (Choice & { division_id: number })[];
     upazilas: (Choice & { district_id: number })[];
@@ -40,7 +41,7 @@ export function subtotal(price: string, quantity: string): string | null {
     return (cents / 100n).toLocaleString("en-US") + "." + String(cents % 100n).padStart(2, "0");
 }
 
-function OrderForm({ item, submissionId, orderUrl, accounts, contact, unit, variants, divisions, districts, upazilas }: Checkout) {
+function OrderForm({ item, submissionId, orderUrl, accounts, contact, unit, variants, accountPrices, divisions, districts, upazilas }: Checkout) {
     const form = useForm({
         submission_id: submissionId, account: accounts.length === 1 ? accounts[0].key : "",
         variant_id: "", unit_id: "", quantity: "", displayed_price: null as string | null,
@@ -49,7 +50,7 @@ function OrderForm({ item, submissionId, orderUrl, accounts, contact, unit, vari
     const { data, setData, errors, processing } = form;
     const account = accounts.find(option => option.key === data.account);
     const variant = variants.find(row => row.id === Number(data.variant_id));
-    const price = variants.length ? variant?.price ?? null : item.price;
+    const price = account ? (variants.length ? variant?.prices[account.key] ?? null : accountPrices[account.key] ?? null) : null;
     const rate = price === null ? null : item.currency + " " + price;
     const amount = price === null ? null : subtotal(price, data.quantity);
     const localDistricts = districts.filter(row => Number(row.division_id) === Number(data.division_id));
@@ -100,7 +101,7 @@ function OrderForm({ item, submissionId, orderUrl, accounts, contact, unit, vari
                 <span>Estimated subtotal</span>
                 <strong>{item.price === null ? "To be confirmed" : amount && data.unit_id ? item.currency + " " + amount : "—"}</strong>
             </div>
-            <p className="wo-hint">Sales will confirm pricing, availability and delivery. No payment is taken here.</p>
+            <p className="wo-hint">Price is based on your selected buyer account and variant. Sales will confirm availability and delivery. No payment is taken here.</p>
         </section>
         <section className="wo-card wo-delivery">
             <h2><MapPin size={20} /> Delivery address</h2>

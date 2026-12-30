@@ -12,7 +12,7 @@ final class AccountingDashboardContractTest extends TestCase
     /** @return array<string, mixed> */
     private function profit(): array
     {
-        return ['sections' => [['role' => 'cogs', 'amount' => '1.01'], ['role' => 'operating_expense', 'amount' => '2.02'], ['role' => 'other_expense', 'amount' => '3.03'], ['role' => 'other_revenue', 'amount' => '7.00']], 'classification_complete' => true, 'net_revenue' => '10.00', 'provisional_result' => '10.94'];
+        return ['sections' => [['role' => 'cogs', 'amount' => '1.01'], ['role' => 'operating_expense', 'amount' => '2.02'], ['role' => 'other_expense', 'amount' => '3.03'], ['role' => 'other_revenue', 'amount' => '7.00']], 'classification_complete' => true, 'net_revenue' => '10.00', 'gross_profit' => '8.99', 'provisional_result' => '10.94'];
     }
 
     /** @return array<string, mixed> */
@@ -40,6 +40,13 @@ final class AccountingDashboardContractTest extends TestCase
         foreach ((new AccountingDashboardContract)->profit($p, '/profit') as $card) {
             $this->assertSame('review', $card['status']);
         }
+    }
+
+    public function test_gross_profit_and_cogs_are_projected_from_report(): void
+    {
+        $cards = array_column((new AccountingDashboardContract)->profit($this->profit(), '/profit'), null, 'id');
+        $this->assertSame('8.99', $cards['gross_profit']['value']);
+        $this->assertSame('1.01', $cards['cogs']['value']);
     }
 
     public function test_overdue_excludes_current_and_unknown_due(): void

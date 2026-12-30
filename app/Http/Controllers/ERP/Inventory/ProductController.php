@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Company;
 use App\Models\Product;
+use App\Services\Inventory\ProductPricing;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use App\Models\Unit;
@@ -225,7 +226,11 @@ class ProductController extends Controller
             'short_description' => ['nullable', 'string', 'max:20000'],
             'description' => ['nullable', 'string', 'max:200000'],
             'purchase_price' => ['required', 'numeric', 'min:0'],
-            'selling_price' => ['required', 'numeric', 'min:0'],
+            'selling_price' => ['required', 'numeric', 'min:0', 'max:1000000', 'regex:/\A[0-9]+(?:\.[0-9]{1,2})?\z/'],
+            'cost_price' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000', 'regex:/\A[0-9]+(?:\.[0-9]{1,2})?\z/'],
+            'depot_price' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000', 'regex:/\A[0-9]+(?:\.[0-9]{1,2})?\z/'],
+            'dealer_price' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000', 'regex:/\A[0-9]+(?:\.[0-9]{1,2})?\z/'],
+            'retail_seller_price' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000', 'regex:/\A[0-9]+(?:\.[0-9]{1,2})?\z/'],
             'track_inventory' => ['required', 'boolean'],
             'allow_negative_stock' => ['required', 'boolean'],
             'reorder_level' => ['required', 'numeric', 'min:0'],
@@ -239,9 +244,28 @@ class ProductController extends Controller
             'variants.*.barcode' => ['nullable', 'string', 'max:100'],
             'variants.*.attributes' => ['nullable', 'array'],
             'variants.*.purchase_price' => ['nullable', 'numeric', 'min:0'],
-            'variants.*.selling_price' => ['nullable', 'numeric', 'min:0'],
+            'variants.*.selling_price' => ['nullable', 'numeric', 'min:0', 'max:1000000', 'regex:/\A[0-9]+(?:\.[0-9]{1,2})?\z/'],
+            'variants.*.cost_price' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000', 'regex:/\A[0-9]+(?:\.[0-9]{1,2})?\z/'],
+            'variants.*.depot_price' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000', 'regex:/\A[0-9]+(?:\.[0-9]{1,2})?\z/'],
+            'variants.*.dealer_price' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000', 'regex:/\A[0-9]+(?:\.[0-9]{1,2})?\z/'],
+            'variants.*.retail_seller_price' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000', 'regex:/\A[0-9]+(?:\.[0-9]{1,2})?\z/'],
             'variants.*.is_active' => ['required', 'boolean'],
         ]);
+
+        // Validate the full effective price schedule, including unchanged fields.
+        $priceData = array_replace($product?->only(ProductPricing::SALES_COLUMNS) ?? [], $data);
+        $priceVariants = [];
+        if ($data['has_variants']) {
+            $existing = $product?->variants()->get()->keyBy('id') ?? collect();
+            foreach ($data['variants'] ?? [] as $index => $row) {
+                $old = $existing->get($row['id'] ?? 0);
+                $priceVariants[$index] = array_replace($old?->only(ProductPricing::SALES_COLUMNS) ?? [], $row);
+            }
+        }
+        $priceErrors = ProductPricing::maximumErrors($priceData, $priceVariants);
+        if ($priceErrors !== []) {
+            throw ValidationException::withMessages($priceErrors);
+        }
 
         if (! empty($data['product_category_id'])) {
             ProductCategory::whereKey($data['product_category_id'])
@@ -397,6 +421,7 @@ class ProductController extends Controller
                 'attributes' => $row['attributes'] ?? null,
                 'purchase_price' => $row['purchase_price'] ?? null,
                 'selling_price' => $row['selling_price'] ?? null,
+                ...array_intersect_key($row, array_flip(['cost_price', 'depot_price', 'dealer_price', 'retail_seller_price'])),
                 'is_active' => $row['is_active'],
             ];
 

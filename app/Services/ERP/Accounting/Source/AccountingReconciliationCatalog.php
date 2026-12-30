@@ -35,6 +35,8 @@ final class AccountingReconciliationCatalog
             'bank_adjustment' => $this->definition(AccountingBankAdjustment::class, 'bank_adjustment', 'posted', 'posted_at', 'document_date', 'erp.bank-adjustments.view', '/erp/accounting/bank-adjustments/', 'amount'),
             'cash_transfer_reversal' => $this->definition(AccountingCashTransferReversalRequest::class, 'cash_transfer_reversal', 'posted', 'posted_at', 'document_date', 'erp.cash-transfer-reversals.view', '/erp/accounting/cash-transfer-reversals/', 'amount'),
             'cash_transfer' => $this->definition(AccountingCashTransfer::class, 'cash_transfer', 'posted', 'posted_at', 'document_date', 'erp.cash-transfers.view', '/erp/accounting/cash-transfers/', 'amount'),
+            'manufacturing_material_issue' => $this->definition(\App\Models\ManufacturingMaterialIssue::class, 'production', 'posted', 'posted_at', 'document_date', 'erp.manufacturing-boms.view', '/erp/inventory/manufacturing-boms/issues/', 'gl_amount'),
+            'production_receipt' => $this->definition(\App\Models\ProductionReceipt::class, 'production', 'posted', 'posted_at', 'document_date', 'erp.production-receipts.view', '/erp/inventory/production-receipts/', 'gl_amount'),
             'goods_receipt' => $this->definition(GoodsReceipt::class, 'purchase', 'posted', 'posted_at', null, 'erp.goods-receipts.view', '/erp/purchase/receipts/', null),
             'supplier_payment' => $this->definition(SupplierPayment::class, 'supplier_payment', 'posted', 'posted_at', 'document_date', 'erp.supplier-payments.view', '/erp/accounting/supplier-payments/', 'amount'),
             'supplier_payment_allocation' => $this->definition(SupplierPaymentAllocation::class, 'supplier_payment', null, 'posted_at', null, null, null, 'amount'),

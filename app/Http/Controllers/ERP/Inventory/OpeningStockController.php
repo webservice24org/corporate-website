@@ -709,6 +709,7 @@ class OpeningStockController extends Controller
                             'product_id',
                             'name',
                             'sku',
+                            'cost_price',
                         ])
                         ->orderBy('name'),
                 ])
@@ -717,6 +718,7 @@ class OpeningStockController extends Controller
                     'company_id',
                     'name',
                     'sku',
+                    'cost_price',
                 ])
                 ->orderBy('name')
                 ->get(),

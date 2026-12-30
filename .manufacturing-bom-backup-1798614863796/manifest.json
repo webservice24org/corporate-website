@@ -1,0 +1,162 @@
+[
+  {
+    "path": "app/Http/Controllers/ERP/Inventory/ManufacturingBomController.php",
+    "before": null,
+    "after": "d91d5595ddcb50d8f61ca96c94eb1cba9507f50c34a2dddc95a8bb7fd8fb8325"
+  },
+  {
+    "path": "app/Http/Controllers/ERP/Inventory/ProductionPlanningController.php",
+    "before": "b7c32cd6aae6b70784831d39b643c9160ec1f7c7cbfce0da4fbe23f950364c51",
+    "after": "9928527c165141ab490f4bb59bc3703b60a68a7c317f1287344d61ff07e64a6e"
+  },
+  {
+    "path": "app/Http/Controllers/ERP/Inventory/ProductionReceiptController.php",
+    "before": "3ec80ef59a53e7c33055c4b347d8c9eb0b6dfc5704b90f79edc564900962e6ca",
+    "after": "3c31d05d979f22d5739419797479ce99dc364b3dd539f12c3e2af0e35411c36b"
+  },
+  {
+    "path": "app/Models/ManufacturingMaterialIssue.php",
+    "before": null,
+    "after": "5e5c0ab32ffaa0cbf5753ae8c73ba9c5437ede835a0b4936497355bb13e89198"
+  },
+  {
+    "path": "app/Models/StockMovement.php",
+    "before": "2879daaea1723b62805b443d1f96f01366eaacbe9418ad1ac823ed0009d376d0",
+    "after": "fcd24669ef0bd39ba6a3529998912b3ce77e8c4b71b76b8e555fadfc7570d722"
+  },
+  {
+    "path": "app/Services/ERP/Accounting/Source/AccountingReconciliationCatalog.php",
+    "before": "69aa7cf0e894a99896e610d7cac2ff4ae516b2ce1bcde1b47f1b892ba1407e48",
+    "after": "28c8629dafbc9692c5ddf5832c7c795ec0dfb05c46426845a0f9d51fc82be5ec"
+  },
+  {
+    "path": "app/Services/ERP/Accounting/Source/AccountingSourceEventRegistry.php",
+    "before": "995ed2ab316477364be62e96d3aa6cbeca001be079935fb39b7d34ce24a81f06",
+    "after": "eb364f7b90d50f54e2cb36f1064c23a91aadfef42a68ccd0768eb4e9f8112dba"
+  },
+  {
+    "path": "app/Services/ERP/Accounting/Source/AccountingSourceOrchestrator.php",
+    "before": "91bda9650b628576e996f0e75c7ed36ef9228afea92d6f464ecf6ce29ea6083e",
+    "after": "4b683f535270b56e995b87e2769fcdb48bad3eb52587184e3dc64563c9b61313"
+  },
+  {
+    "path": "app/Services/ERP/Accounting/Source/AccountingSourceReconciliation.php",
+    "before": "d96cddcb8d158c8ffbd763f39d58bbfbc21cf416e67f65b20d75797a29063113",
+    "after": "16a30e181103f98901a2d03d0272bba5be62a4b11c71d86144b66b6333ab1afd"
+  },
+  {
+    "path": "app/Services/ERP/Accounting/Source/Purchase/AccountingInventoryContext.php",
+    "before": "58fb6ec160660f5095e0683027c3664d98dedbedbe3225f3a8413dc243a12ffa",
+    "after": "a6b0312cfad2dea8f87852d51375b0b2748112a8b052808013bdb88c59930305"
+  },
+  {
+    "path": "app/Services/ERP/Manufacturing/BomMath.php",
+    "before": null,
+    "after": "85b999755d3a2f7aa620d80df6b7d27fb1065c74ace96ea43e1c61c4d3647955"
+  },
+  {
+    "path": "app/Services/ERP/Manufacturing/ManufacturingBomService.php",
+    "before": null,
+    "after": "869d14a9cff2aaee0507a5764822e7959ed1678dea1f3a474f81579fdbc5d62c"
+  },
+  {
+    "path": "app/Services/ERP/Manufacturing/MaterialIssueAccountingAdapter.php",
+    "before": null,
+    "after": "3e284d30fcc41fcb75b338ef2ecb0dea3e12f1ec6b15c4b88e4a6e8c11395d78"
+  },
+  {
+    "path": "app/Services/ERP/Manufacturing/ProductionPlanningService.php",
+    "before": "f2ba5e8cf387922ee431ce12189073c9810b9c8757aefb36422a82487775dd10",
+    "after": "8347dabb2cfe137bf21806d2ec4d5d20d7e6437186da1744974b0843a8ef52c9"
+  },
+  {
+    "path": "app/Services/ERP/Manufacturing/ProductionReceiptAccountingAdapter.php",
+    "before": "db6eb56bae27e5ad016ebd0854a38350d24e92297de62a6b011bc82dae731f13",
+    "after": "023f2e8ccfa1ab0bc51582dc92f1139e68d3cd71ec2ae476017fa119bef40089"
+  },
+  {
+    "path": "app/Services/ERP/Manufacturing/ProductionReceiptService.php",
+    "before": "854aaa4fd75e2637297ce1853e60745ed04add3e705a75c50a4114e6a0a782b2",
+    "after": "fa1267714e16c09a337b324f0564fa035547286e56655d8f42d2839efc6d5321"
+  },
+  {
+    "path": "database/migrations/2026_12_30_130000_create_manufacturing_boms.php",
+    "before": null,
+    "after": "e43561b3e667475bb04efbd0739c770586a2f7e9246d49ff8f9d16565a70ad15"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ManufacturingBoms/Detail.tsx",
+    "before": null,
+    "after": "04e1e89d47731a132a8622bc471f04406a4ad0f17c87ca349c12850ed86e76cd"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ManufacturingBoms/Index.tsx",
+    "before": null,
+    "after": "c41bfe412ef0f10d6f511bdebd118be49516420f47ef958019c71104aef625a3"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ManufacturingBoms/Issue.tsx",
+    "before": null,
+    "after": "fc777c465f84a0237643ad5c68ec80011e1acc3e8d3f7e3257e70edf0fee42a5"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ManufacturingBoms/Report.tsx",
+    "before": null,
+    "after": "620e7957262950e1764eea79cfb43701db25e9e901e3867812b641ab61ef65bf"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ManufacturingBoms/Review.tsx",
+    "before": null,
+    "after": "f68875eb5073aa322eeebd1474ed8b1ff245bfee8a4fc29d102465e20409646f"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ManufacturingBoms/shared.tsx",
+    "before": null,
+    "after": "ce60343c63b04b84fd1779e0a5ebbb483f8e969d80e5e1fa86c6dbf6eb23ad46"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ProductionPlanning/OrderShow.tsx",
+    "before": "4a4e3a3496a4392fa8e7ccb6ad2befbfefb9c4c0ebb56eadb15997e38f511aae",
+    "after": "42d0cb7649b07b5ac7d00765a3d46182c7511737c5b3376ede934074bfecfcb4"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ProductionReceipts/Show.tsx",
+    "before": "a223f18341d6e4d56103680a51db4b30219ba03b2d411f91fdf6396f02f3dfa4",
+    "after": "448a697bd41ba0e2fcbdd373e7c5acb2320e5fb5ad4a3356e19c5705e822dcbd"
+  },
+  {
+    "path": "routes/manufacturing-boms.php",
+    "before": null,
+    "after": "8a1c43b057e192c7ccc2605f3c091b285ab05868c57c43abbb1219f813b30f15"
+  },
+  {
+    "path": "tests/Feature/ERP/ManufacturingBomIntegrationTest.php",
+    "before": null,
+    "after": "731c6c1a1861cce1b232784550de86118845e3584594e61dd5b93dc6fd4038fb"
+  },
+  {
+    "path": "tests/Unit/ERP/BomMathTest.php",
+    "before": null,
+    "after": "476f52ebc5a0ca7e44fbf5eb83201b5c429ea340ad699407309315d7b6908eb7"
+  },
+  {
+    "path": "routes/erp.php",
+    "before": "c300e91b2a9b6bfd852167b48de37411e097496518872d9d81a05c83d931f99d",
+    "after": "199b625b1483291ca14eab902b43b19bd9594144282c958132d839c21a1a0397"
+  },
+  {
+    "path": "resources/js/Components/ERP/ERPSidebar.tsx",
+    "before": "21af08288deaa512ca01e1b1dac4d565cc77bfe741e6bcba5318297a86ad23ee",
+    "after": "b02cc216c1f1de4bc97dab2333a12369acb0f1bfecdaee12e1e5f71e05dc2b6f"
+  },
+  {
+    "path": "resources/js/Components/Admin/RoleForm.tsx",
+    "before": "19101e00d5edbdf75f1c155602559a99501199d0462c4e426b8ebb8937009533",
+    "after": "cb31e62b0b7c3f3853ecb346bbf77df7eda00f1ccf9fe647defa24b3c8760384"
+  },
+  {
+    "path": "resources/js/lib/accounting-navigation.ts",
+    "before": "19aa7abedaa9045af11ef367fc21c6a36f871613958f8aabd1973bbb360cb328",
+    "after": "659117d0ba068d4d758f64ececf1daa3043b6d0c46586c8564d189418566050e"
+  }
+]

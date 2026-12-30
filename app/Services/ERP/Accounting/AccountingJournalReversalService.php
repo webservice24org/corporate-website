@@ -32,6 +32,7 @@ final class AccountingJournalReversalService
             $company = $this->access->authorize($actor, $companyId, 'erp.journal-entries.reverse', true);
             $setting = $this->configuration->lockForSetup($company);
             $original = JournalEntry::query()->where('company_id', $companyId)->findOrFail($originalId);
+            \App\Services\ERP\Manufacturing\ManufacturingAllocationGuard::reversal($companyId, $originalId);
             if ($original->getAttribute('entry_kind') !== 'manual' || $original->getAttribute('status') !== 'posted' || $original->getAttribute('posted_by') === null || $original->getAttribute('posted_at') === null) {
                 $this->fail('journal', 'Only posted manual journals can be reversed here. Source documents and reversals require their own correction workflow.');
             }

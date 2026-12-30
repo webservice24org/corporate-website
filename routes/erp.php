@@ -68,6 +68,11 @@ use Inertia\Inertia;
 
 Route::prefix('erp/')->name('erp.')->middleware(['auth'])->group(function () {
 
+    require __DIR__.'/manufacturing.php';
+    require __DIR__.'/manufacturing-costing.php';
+    require __DIR__.'/production-planning.php';
+    require __DIR__.'/manufacturing-boms.php';
+
     /*
     |--------------------------------------------------------------------------
     | Dashboard

@@ -1,0 +1,92 @@
+[
+  {
+    "path": "app/Http/Controllers/ERP/Inventory/ProductionPlanningController.php",
+    "before": null,
+    "after": "b7c32cd6aae6b70784831d39b643c9160ec1f7c7cbfce0da4fbe23f950364c51"
+  },
+  {
+    "path": "app/Services/ERP/Manufacturing/PlanningQuantities.php",
+    "before": null,
+    "after": "c7b03d52da9244d4fb3e6015d38d37bfeec5676fa8116b1db4253e0d323b13bd"
+  },
+  {
+    "path": "app/Services/ERP/Manufacturing/ProductionPlanningService.php",
+    "before": null,
+    "after": "f2ba5e8cf387922ee431ce12189073c9810b9c8757aefb36422a82487775dd10"
+  },
+  {
+    "path": "database/migrations/2026_12_30_120000_create_production_planning.php",
+    "before": null,
+    "after": "5ba86152425df31034bb9e5d0dd4dca66a2967c8e5684fd5bd386a6f02e4b369"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ProductionPlanning/ListFilters.tsx",
+    "before": null,
+    "after": "e91f5958aa9b6d04636f344a3567dd2527cd8671b5669f39b4bd109a4faccd39"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ProductionPlanning/OrderForm.tsx",
+    "before": null,
+    "after": "8fa9ef315491c9943cff92ebf325eb460527c7e142b406288177db39a4f0f53f"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ProductionPlanning/OrderShow.tsx",
+    "before": null,
+    "after": "4a4e3a3496a4392fa8e7ccb6ad2befbfefb9c4c0ebb56eadb15997e38f511aae"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ProductionPlanning/Orders.tsx",
+    "before": null,
+    "after": "df6404455725a7d8168ed0c94834ae75a783d7018e88bdd3d247b979d958834f"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ProductionPlanning/PlanForm.tsx",
+    "before": null,
+    "after": "3a59465c6a385fcb0b51a4c3d2909c9370c5dc23e9f409be4f11344a2c1b3da8"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ProductionPlanning/PlanShow.tsx",
+    "before": null,
+    "after": "cb674ced7b05d206dbe2935b11e9accc29a52520556f224e1f4bd23cd140b8bb"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ProductionPlanning/Plans.tsx",
+    "before": null,
+    "after": "a2c5d05f5c18effb61dd69d438fdc9b97e847d575aadaaf6a99322e6a63977a4"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Inventory/ProductionPlanning/shared.tsx",
+    "before": null,
+    "after": "764344a48dbf0e49e1032e5808eaedf2b31fa59ac837d231f15e3f3f41961341"
+  },
+  {
+    "path": "routes/production-planning.php",
+    "before": null,
+    "after": "ca16684aac24cc26b3f6e982cd61deeafa6703947412d685f900c0208d6aef63"
+  },
+  {
+    "path": "tests/Feature/ERP/ProductionPlanningIntegrationTest.php",
+    "before": null,
+    "after": "9e9a99d98441aac732f12304a8ef55c8109360a692be3cf7a1b5550de125d5e3"
+  },
+  {
+    "path": "tests/Unit/ERP/PlanningQuantitiesTest.php",
+    "before": null,
+    "after": "30d18a3596eaf2c081aa9e3424a6562092322dda11712b45705100be71b6e25e"
+  },
+  {
+    "path": "routes/erp.php",
+    "before": "cf1367f402836cbbbc9d34bafbea6c92f97f1d0e9e12a54f7340a767e5105263",
+    "after": "c300e91b2a9b6bfd852167b48de37411e097496518872d9d81a05c83d931f99d"
+  },
+  {
+    "path": "resources/js/Components/ERP/ERPSidebar.tsx",
+    "before": "00567448732ec1296bc874cbfb6162837ad070b4bdb30d237ac5f9eaa5310ece",
+    "after": "21af08288deaa512ca01e1b1dac4d565cc77bfe741e6bcba5318297a86ad23ee"
+  },
+  {
+    "path": "resources/js/Components/Admin/RoleForm.tsx",
+    "before": "6b7310c4828819c8ca18ddfe6725fed94dfd9aa2a6facd2337abea0741762b08",
+    "after": "19101e00d5edbdf75f1c155602559a99501199d0462c4e426b8ebb8937009533"
+  }
+]

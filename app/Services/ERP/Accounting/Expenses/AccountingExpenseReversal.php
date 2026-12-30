@@ -39,6 +39,7 @@ final class AccountingExpenseReversal
     {
         $original = $this->evidence->verify($company, $s['reverses_plan']);
         $parent = $original['plan']->getAttribute('snapshot');
+        if ($parent['kind'] === 'recognition') \App\Services\ERP\Manufacturing\ManufacturingAllocationGuard::blockSourceReversal($company, (int) $original['journal']->getKey());
         if ($parent['kind'] === 'reversal' || $parent['kind'] !== $s['reverses_kind'] || $parent['expense_id'] !== $s['expense_id'] || $original['operation']->getAttribute('payload_hash') !== $s['original_hash'] || $parent['amount'] !== $s['amount']) {
             $this->contract->fail('Reversal identity must match the complete original operation.');
         }

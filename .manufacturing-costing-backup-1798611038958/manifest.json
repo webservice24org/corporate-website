@@ -1,0 +1,72 @@
+[
+  {
+    "path": "app/Http/Controllers/ERP/Accounting/ManufacturingCostController.php",
+    "before": null,
+    "after": "594da397c4b49c07bc98165b6badb54a5ddc69fac14a14a87ac2eddfddadb4a8"
+  },
+  {
+    "path": "app/Services/ERP/Accounting/AccountingJournalDraftService.php",
+    "before": "1aa174978a0a5dc89b2ff5586457279343d041a66bab1458453b5961434d9b3e",
+    "after": "70e6433b0aab8e3c10eba04da37398fd2bab833d4528d84bb2796e4a9fcde7dc"
+  },
+  {
+    "path": "app/Services/ERP/Accounting/AccountingJournalPostingService.php",
+    "before": "6c3ede74c45711d88c4705af03a3527da5d6ab982500344fafef146b97a0abaf",
+    "after": "acb0ac34d943aa7508620dc55337b3e08bcba53c571d803be516fcf24828cdf7"
+  },
+  {
+    "path": "app/Services/ERP/Accounting/AccountingJournalReversalService.php",
+    "before": "65f3408151519ea80c19675507fc933aa64fb058e53e24bf72755de5776c049c",
+    "after": "c5503bed9260f7739d15586d52291754823bfd8ddd5ed8bc55ad8b2dbd0ebf1b"
+  },
+  {
+    "path": "app/Services/ERP/Accounting/Expenses/AccountingExpenseReversal.php",
+    "before": "67efff11615ee848c57fa9f01af003c6d8500afd668b8fb5740d593861a7c3d3",
+    "after": "7b7595e3c3d08447045f7700ae62d943eb3e4ee357d7814fabf16e78ef516e48"
+  },
+  {
+    "path": "app/Services/ERP/Manufacturing/ManufacturingAllocationGuard.php",
+    "before": null,
+    "after": "0dfd84dde6e5c276b5c789bda4640068fdb6147d8e0d28de7838c562e6c3e6dc"
+  },
+  {
+    "path": "app/Services/ERP/Manufacturing/ManufacturingCostBuckets.php",
+    "before": null,
+    "after": "b9a22f71002f6198195a179cb0a6932edf8c340820d632689b6a5e5e2bc7d557"
+  },
+  {
+    "path": "database/migrations/2026_12_23_190000_create_manufacturing_costing.php",
+    "before": null,
+    "after": "eaf38aaf581da31ce57dfca6ee6ea2cccecc4ed05d3430c549e33ee4fd63fdcb"
+  },
+  {
+    "path": "resources/js/Pages/ERP/Accounting/ManufacturingCosts/Index.tsx",
+    "before": null,
+    "after": "53712c9162fb384ce8f377bc1c9d6b868d4824e066414320a6b69e3cf7aad46e"
+  },
+  {
+    "path": "routes/manufacturing-costing.php",
+    "before": null,
+    "after": "aace15847ff1ba54c3a939cb8ed69b01a53e3418d1f9fe5f788bd77252ebb479"
+  },
+  {
+    "path": "tests/Feature/ERP/ManufacturingCostingIntegrationTest.php",
+    "before": null,
+    "after": "2cf2faa7437ee3b7908546f957f2a7dd51fbd6e3464995e1b5527ad3d60a8132"
+  },
+  {
+    "path": "tests/Unit/ERP/ManufacturingCostBucketsTest.php",
+    "before": null,
+    "after": "7489d5107b23afb0b91d0051c27425030bff9c0af9e21f6a7ecc8f7aa6e740e7"
+  },
+  {
+    "path": "routes/erp.php",
+    "before": "de96445944768ffd785a00b645a77ba177cc41c1934407fe153fd7da1d17944d",
+    "after": "cf1367f402836cbbbc9d34bafbea6c92f97f1d0e9e12a54f7340a767e5105263"
+  },
+  {
+    "path": "resources/js/lib/accounting-navigation.ts",
+    "before": "f911021f9ddf8498497d1650ac03530da0ffe16e3a5682be6d3565f1d0f8b675",
+    "after": "19aa7abedaa9045af11ef367fc21c6a36f871613958f8aabd1973bbb360cb328"
+  }
+]

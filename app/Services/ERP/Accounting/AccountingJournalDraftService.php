@@ -61,6 +61,7 @@ final class AccountingJournalDraftService
                 $this->fail('currency_code', 'Journal currency must equal the company functional currency; FX is not enabled.');
             }
             $existing = $id === null ? null : JournalEntry::query()->where('company_id', $companyId)->findOrFail($id);
+            if ($existing !== null) \App\Services\ERP\Manufacturing\ManufacturingAllocationGuard::blockEdit($companyId, $id);
             if ($existing !== null && ($existing->getAttribute('entry_kind') !== 'manual' || ! in_array($existing->getAttribute('status'), ['draft', 'approved'], true) || $existing->getAttribute('posted_at') !== null || $existing->getAttribute('posted_by') !== null)) {
                 $this->fail('journal', 'Only manual drafts or unposted approved journals may be edited. Approved edits return to draft and require a new independent approval.');
             }

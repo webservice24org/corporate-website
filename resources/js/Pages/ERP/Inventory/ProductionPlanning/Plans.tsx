@@ -1,0 +1,13 @@
+import { Head, Link } from '@inertiajs/react';
+import { Plus, CalendarDays, ChevronRight } from 'lucide-react';
+import ERPLayout from '@/Layouts/erp-layout';
+import { Header, Nav, Flash, Status, Pagination, PLANS, ORDERS, cell, head, primary, secondary } from './shared';
+import type { Company, Plan, Page, Perms, Filters } from './shared';
+import ListFilters from './ListFilters';
+export default function Plans({plans,companies,filters,permissions}:{plans:Page<Plan>;companies:Company[];filters:Filters;permissions:Perms}){
+    return <ERPLayout><Head title="Production planning"/><div className="space-y-5">
+        <Header title="Production plans" subtitle="Set production targets, reserve manufacturing orders and track completion by product.">{permissions.manage&&<Link className={primary} href={PLANS+'/create'}><Plus size={18}/> New production plan</Link>}</Header><Nav active="plans" permissions={permissions}/><Flash/>
+        <ListFilters companies={companies} filters={filters}/>
+        <section className="overflow-hidden rounded-2xl border bg-white shadow-sm"><div className="flex items-center justify-between border-b px-5 py-4"><h2 className="font-semibold">Production plan register</h2><Link className="inline-flex items-center gap-1 text-sm font-medium text-indigo-600" href={ORDERS}>Order schedule <ChevronRight size={16}/></Link></div><div className="overflow-x-auto"><table className="w-full min-w-[780px] text-left"><thead className={head}><tr>{['Plan','Company','Planning window','Targets','Orders','Status',''].map((v,i)=><th key={i} className={cell}>{v}</th>)}</tr></thead><tbody className="divide-y">{plans.data.map(p=><tr key={p.id} className="hover:bg-slate-50/60"><td className={cell}><Link className="font-semibold text-indigo-700" href={PLANS+'/'+p.id}>{p.title}</Link><p className="mt-1 text-xs text-slate-500">{p.number}</p></td><td className={cell}>{p.company_name}</td><td className={cell}><span className="inline-flex items-center gap-1"><CalendarDays size={14}/>{p.starts_on}</span><p className="text-xs text-slate-500">to {p.ends_on}</p>{p.overdue&&<span className="text-xs font-semibold text-rose-700">Overdue</span>}</td><td className={cell}>{p.line_count}</td><td className={cell}>{p.order_count}</td><td className={cell}><Status value={p.status}/></td><td className={cell}><Link className={secondary} href={PLANS+'/'+p.id}>View</Link></td></tr>)}{!plans.data.length&&<tr><td className="p-12 text-center text-sm text-slate-500" colSpan={7}>No production plans match these filters.</td></tr>}</tbody></table></div><Pagination page={plans}/></section>
+    </div></ERPLayout>;
+}

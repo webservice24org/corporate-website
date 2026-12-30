@@ -196,6 +196,9 @@ final class AccountingMappingService
         if (array_diff(array_keys($this->catalog->roles()), array_keys($mapping)) !== []) {
             $this->fail('mappings', 'Configure every standard posting role before publication.');
         }
+        if (isset($mapping['production_wip']) && count(array_keys($mapping, $mapping['production_wip'], true)) !== 1) {
+            $this->fail('mappings', 'Production WIP must use a dedicated GL account.');
+        }
         $cashIds = [];
         foreach ($mapping as $role => $id) {
             if ($this->catalog->category($role) === null) {
@@ -249,6 +252,9 @@ final class AccountingMappingService
             }
             if ($row->getAttribute('control_role') !== $this->catalog->control($role) || ! in_array($row->getAttribute('statement_role'), $this->catalog->statements($role), true)) {
                 $this->fail('mappings', 'Account control or statement role is incompatible with '.$role.'.');
+            }
+            if ($role === 'production_wip' && $row->getAttribute('normal_side') !== 'debit') {
+                $this->fail('mappings', 'Production WIP must have a debit normal side.');
             }
             if ($this->catalog->cashRole($role) && ($row->getAttribute('cash_flow_role') !== 'cash' || $row->getAttribute('normal_side') !== 'debit')) {
                 $this->fail('mappings', 'Cash/bank GL accounts require the cash flow role cash and a debit normal side.');

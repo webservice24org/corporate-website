@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockMovement extends Model
 {
+    public const TYPE_PRODUCTION_RECEIPT = 'production_receipt';
+    public const TYPE_MANUFACTURING_CONSUMPTION = 'manufacturing_consumption';
+
     public const DIRECTION_IN = 'in';
 
     public const DIRECTION_OUT = 'out';
@@ -112,6 +115,8 @@ class StockMovement extends Model
         return [
             self::TYPE_OPENING_STOCK,
             self::TYPE_PURCHASE_RECEIPT,
+            self::TYPE_PRODUCTION_RECEIPT,
+            self::TYPE_MANUFACTURING_CONSUMPTION,
             self::TYPE_SALE,
             self::TYPE_SALE_RETURN,
             self::TYPE_PURCHASE_RETURN,

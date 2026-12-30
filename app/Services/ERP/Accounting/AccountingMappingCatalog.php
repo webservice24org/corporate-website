@@ -21,7 +21,7 @@ final class AccountingMappingCatalog
 
     public function category(string $role): ?string
     {
-        return $this->cashRole($role) ? 'asset' : ($this->roles()[$role] ?? null);
+        return $this->cashRole($role) ? 'asset' : ($role === 'production_wip' ? 'asset' : ($this->roles()[$role] ?? null));
     }
 
     public function control(string $role): ?string
@@ -33,7 +33,7 @@ final class AccountingMappingCatalog
     public function statements(string $role): array
     {
         return match ($role) {
-            'inventory', 'dispatched_inventory', 'trade_ar', 'input_tax', 'supplier_advances', 'supplier_return_clearing' => ['current_asset'],
+            'production_wip', 'inventory', 'dispatched_inventory', 'trade_ar', 'input_tax', 'supplier_advances', 'supplier_return_clearing' => ['current_asset'],
             'trade_ap', 'grni', 'output_tax', 'unapplied_customer_funds', 'payroll_payable' => ['current_liability'],
             'sales_revenue' => ['operating_revenue', 'other_revenue'],
             'sales_allowances' => ['sales_allowances'],

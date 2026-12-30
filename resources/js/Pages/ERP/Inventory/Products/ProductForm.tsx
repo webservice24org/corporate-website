@@ -96,6 +96,10 @@ export default function ProductForm({
                 attributes: {},
                 purchase_price: "",
                 selling_price: "",
+                cost_price: "",
+                depot_price: "",
+                dealer_price: "",
+                retail_seller_price: "",
                 is_active: true,
             },
         ]);
@@ -239,7 +243,7 @@ export default function ProductForm({
                                 </select>
                             </Field>
 
-                            <Field label="Purchase price" error={errors.purchase_price}>
+                            <Field label="Purchase price (external supplier)" error={errors.purchase_price}>
                                 <input
                                     type="number"
                                     min="0"
@@ -252,10 +256,11 @@ export default function ProductForm({
                                 />
                             </Field>
 
-                            <Field label="Selling price" error={errors.selling_price}>
+                            <Field label="Customer price (maximum selling price)" error={errors.selling_price}>
                                 <input
                                     type="number"
                                     min="0"
+                                    max="1000000"
                                     step="0.01"
                                     className={inputClasses}
                                     value={data.selling_price}
@@ -264,6 +269,24 @@ export default function ProductForm({
                                     }
                                 />
                             </Field>
+
+                            {([
+                                ["cost_price", "Product cost price (making cost)"],
+                                ["depot_price", "Depot price"],
+                                ["dealer_price", "Dealer price"],
+                                ["retail_seller_price", "Retail seller price"],
+                            ] as const).map(([field, label]) => (
+                                <Field key={field} label={label} error={errors[field]}>
+                                    <input type="number" min="0" max="1000000" step="0.01"
+                                        className={inputClasses} value={data[field]}
+                                        placeholder={field === "cost_price" ? "Not set" : "Use customer price"}
+                                        onChange={(event) => setData(field, event.target.value)} />
+                                </Field>
+                            ))}
+                            <p className="text-xs text-slate-500 md:col-span-2 xl:col-span-3">
+                                Prices are per selected unit, before tax. Blank trade prices use the customer price; variant price overrides inherit the product price up to the variant maximum.
+                                Making cost is suggested for new opening stock; changing it does not revalue existing stock.
+                            </p>
 
                             <Field label="Product code" error={errors.product_code}>
                                 <input
@@ -451,10 +474,11 @@ export default function ProductForm({
                                                 />
                                             </Field>
 
-                                            <Field label="Selling price override">
+                                            <Field label="Customer price override (maximum)">
                                                 <input
                                                     type="number"
                                                     min="0"
+                                    max="1000000"
                                                     step="0.01"
                                                     className={inputClasses}
                                                     value={variant.selling_price}
@@ -466,6 +490,19 @@ export default function ProductForm({
                                                 />
                                             </Field>
 
+                                            {([
+                                                ["cost_price", "Making cost"],
+                                                ["depot_price", "Depot price"],
+                                                ["dealer_price", "Dealer price"],
+                                                ["retail_seller_price", "Retail seller price"],
+                                            ] as const).map(([field, label]) => (
+                                                <Field key={field} label={label + " override"} error={(errors as Record<string, string | undefined>)[`variants.${index}.${field}`]}>
+                                                    <input type="number" min="0" max="1000000" step="0.01"
+                                                        className={inputClasses} value={variant[field]}
+                                                        placeholder="Inherit product"
+                                                        onChange={(event) => updateVariant(index, { [field]: event.target.value })} />
+                                                </Field>
+                                            ))}
                                             <div className="flex items-end">
                                                 <Toggle
                                                     label="Active variant"

@@ -149,6 +149,39 @@ final class AccountingSourceOrchestrator
     }
 
     /** @param array<string, list<string>> $definition */
+    public function verifyProductionReceipt(AccountingPreparedSourceEvent $event): void
+    {
+        if (DB::transactionLevel() < 1 || !in_array($event->sourceKind, ['production_receipt','manufacturing_material_issue'], true) || $event->eventKind !== 'posted' || $event->eventToken !== 'original') {
+            $this->fail('source_integrity', 'Invalid historical production receipt verification.');
+        }
+        $definition = $this->registry->definition($event->sourceKind, $event->eventKind);
+        $this->validate($event, $definition);
+        $rows = AccountingSourceEffect::query()->where('company_id', $event->companyId)->where('source_kind', $event->sourceKind)->where('source_id', $event->sourceId)->get();
+        if ($rows->count() !== 1 || $rows->first()->getAttribute('effect_kind') !== 'valuation' || $rows->first()->getAttribute('event_kind') !== 'posted' || $rows->first()->getAttribute('event_token') !== 'original' || $rows->first()->getAttribute('outcome') !== 'posted') {
+            $this->fail('source_integrity', 'Production receipt requires exactly one posted valuation.');
+        }
+        $row = $rows->first();
+        $this->verifyHistorical($row, $event, $this->canonical->hash($this->envelope($event)), ['valuation']);
+        $journal = JournalEntry::query()->where('company_id', $event->companyId)->findOrFail($row->getAttribute('journal_entry_id'));
+        $accounts = \App\Models\Accounting\AccountingAccountMapping::query()->where('company_id', $event->companyId)->where('mapping_version_id', $row->getAttribute('mapping_version_id'))->pluck('account_id', 'role');
+        $lines = $this->evidence->lines($journal);
+        $amount = $event->effects[0]->proof['gl_amount'];
+        $issue = $event->sourceKind === 'manufacturing_material_issue';
+        $debitRole = $issue ? 'production_wip' : 'inventory';
+        $creditRole = $issue ? 'inventory' : 'production_wip';
+        if (count($lines) !== 2 || !isset($accounts['inventory'], $accounts['production_wip']) || (int) $accounts['inventory'] === (int) $accounts['production_wip'] ||
+            $lines[0]['account_id'] !== (int) $accounts[$debitRole] || $lines[1]['account_id'] !== (int) $accounts[$creditRole] ||
+            $lines[0]['debit'] !== $amount || $lines[0]['credit'] !== '0.00' || $lines[1]['credit'] !== $amount || $lines[1]['debit'] !== '0.00' ||
+            $journal->getAttribute('accounting_date')->format('Y-m-d') !== $event->accountingDate) {
+            $this->fail('source_integrity', 'Production receipt journal legs do not match the immutable source.');
+        }
+        foreach ($lines as $line) {
+            if ($line['source_line_type'] !== $event->sourceKind || $line['source_line_id'] !== $event->sourceId) {
+                $this->fail('source_integrity', 'Production receipt journal line identity does not match.');
+            }
+        }
+    }
+
     private function validate(AccountingPreparedSourceEvent $event, array $definition): void
     {
         Validator::make(['source_id' => $event->sourceId, 'token' => $event->eventToken, 'currency' => $event->currency, 'document_date' => $event->documentDate, 'accounting_date' => $event->accountingDate, 'origin_date' => $event->originDate, 'references' => $event->references], ['source_id' => ['required', 'integer', 'min:1'], 'token' => ['required', 'regex:/\A[A-Za-z0-9_-]{1,64}\z/'], 'currency' => ['required', 'regex:/\A[A-Z]{3}\z/'], 'document_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before_or_equal:9999-12-31'], 'accounting_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before_or_equal:9999-12-31'], 'origin_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:accounting_date'], 'references' => ['present', 'array', 'max:50'], 'references.*' => ['array:source_kind,source_id,origin_date'], 'references.*.source_kind' => ['required', 'regex:/\A[A-Za-z0-9_-]{1,40}\z/'], 'references.*.source_id' => ['required', 'integer', 'min:1'], 'references.*.origin_date' => ['required', 'date_format:Y-m-d']])->validate();
